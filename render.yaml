@@ -1,0 +1,35 @@
+# Render Blueprint for MediSave (production).
+# - Deploys the main branch, and only after GitHub Actions CI passes.
+# - The SQLite database lives on a persistent disk at /data, so data survives deploys and restarts.
+#   Render snapshots the disk daily; keep your own off-site backups too (README, "Backups").
+# - MEDISAVE_ADMIN_PASSWORD is set in the Render dashboard (never in this file). It is used only
+#   on the very first start, and MediSave asks for a new password at first sign-in.
+services:
+  - type: web
+    name: medisave
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    disk:
+      name: medisave-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: SESSION_IDLE_MINUTES
+        value: "15"
+      - key: MEDISAVE_ADMIN_USERNAME
+        value: admin
+      - key: MEDISAVE_ADMIN_NAME
+        value: Pharmacy Administrator
+      - key: MEDISAVE_ADMIN_PASSWORD
+        sync: false
