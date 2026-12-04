@@ -29,6 +29,17 @@ Automated tests and the screenshot scripts use fictitious test fixtures (`server
 4. Sign in as the administrator. MediSave asks for a new password before anything else. Then follow **Getting started** on the dashboard: sites → people → trading partners → products → kit templates and kits → receive stock.
 5. Remove `MEDISAVE_ADMIN_PASSWORD` from `.env`. It is ignored once users exist.
 
+### Deploy on Render (current hosting)
+
+`render.yaml` is a Render Blueprint. It runs one Docker web service (`medisave-91sm`, Starter plan, Frankfurt) at **https://medisave-91sm.onrender.com**. A 1 GB persistent disk is mounted at `/data`, so the database survives deploys and restarts; Render also snapshots the disk daily.
+
+How a change goes live:
+1. A commit is pushed to `main`.
+2. GitHub Actions (`.github/workflows/ci.yml`) installs, typechecks, runs the tests, builds the web app, then builds the Docker image and checks that it starts and answers `/api/health`.
+3. Render deploys `main` only after CI passes (`autoDeployTrigger: checksPass`). Changes to `render.yaml` itself are applied by the Blueprint sync.
+
+`MEDISAVE_ADMIN_PASSWORD` is set in the Render dashboard, never in the repository. It is used only on the very first start. Because the service has a disk, a deploy causes a short interruption: the old instance stops before the new one starts.
+
 ### Configuration
 
 | Variable | Default | Purpose |

@@ -2,6 +2,8 @@
 
 **Status:** approved; demo deployed
 
+> **Update, December 2026.** The demo data and the `SEED_DEMO` switch were removed: MediSave now starts with an empty database and keeps only what users enter, including every scan (scan log). The free demo service was retired and replaced by a production deployment on a Starter plan with a persistent disk, deployed from `main` after CI passes. See README, "Deploy on Render". The sections below describe the state when this deliverable was approved.
+
 ## What was built
 
 | Item | What it does |
@@ -40,7 +42,7 @@
 
 The Docker build in this development environment had to go through a proxy with its own certificate, so it used a temporary copy of the Dockerfile with that certificate added. The `Dockerfile` in the repository is standard and needs no changes on a normal network.
 
-## Live demo on Render
+## Live demo on Render (retired)
 
 **https://medisave-demo.onrender.com**: demo accounts as in the README (password `MediSave!2026`).
 
