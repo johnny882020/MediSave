@@ -215,3 +215,54 @@ export function SignatureDialog({ title, meaning, children, confirmLabel = 'Sign
     </Modal>
   );
 }
+
+// ------------------------------------------------------------------ tabs & misc --------------
+export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, ReactNode][]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="tabs" role="tablist">
+      {tabs.map(([v, l]) => (
+        <button key={v} role="tab" aria-selected={value === v} className={value === v ? 'active' : ''} onClick={() => onChange(v)}>{l}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Generic coloured status badge: map of value -> [label, colour]. */
+export function StatusBadge({ value, map }: { value: string; map: Record<string, [string, string]> }) {
+  const [l, c] = map[value] ?? [value.replace(/_/g, ' '), ''];
+  return <span className={`badge ${c}`}>{l}</span>;
+}
+
+export const PACKAGE_STATUS: Record<string, [string, string]> = {
+  in_stock: ['In stock', 'green'], in_kit: ['In kit', 'blue'], quarantined: ['Quarantined', 'red'], dispensed: ['Dispensed', ''],
+  returned: ['Returned', ''], destroyed: ['Destroyed', ''], transferred: ['Transferred', ''],
+};
+
+/** Use the site chosen in the top bar, or ask for one when "All my sites" is selected. */
+export function SitePicker({ value, onChange }: { value: number | null; onChange: (id: number) => void }) {
+  const { sites } = useAuth();
+  return (
+    <label className="field">Site
+      <select value={value ?? ''} onChange={(e) => onChange(Number(e.target.value))}>
+        <option value="" disabled>Choose a site…</option>
+        {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return <label className="field">{label}{children}{hint && <span className="hint">{hint}</span>}</label>;
+}
+
+export function KV({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="kv">
+      {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v ?? '—'}</dd></div>)}
+    </dl>
+  );
+}
+
+export function csvHref(path: string) {
+  return path + (path.includes('?') ? '&' : '?') + 'format=csv';
+}

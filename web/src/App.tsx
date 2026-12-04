@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
 import { api } from './api';
-import { Icon, Spinner, PageHead, Empty } from './ui';
+import { Icon, Spinner, PageHead } from './ui';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Kits from './pages/Kits';
@@ -13,20 +13,45 @@ import Review from './pages/Review';
 import ScanLookup from './pages/ScanLookup';
 
 const KitLabels = lazy(() => import('./pages/KitLabels'));
+// Compliance & admin screens load on first use to keep the mobile kit workflow fast.
+const named = <M extends Record<string, unknown>>(f: () => Promise<M>, k: keyof M) => lazy(() => f().then((m) => ({ default: m[k] as () => ReactNode })));
+const Receiving = lazy(() => import('./pages/Receiving'));
+const TransactionDetail = named(() => import('./pages/Receiving'), 'TransactionDetail');
+const Inventory = lazy(() => import('./pages/Inventory'));
+const PackageDetail = named(() => import('./pages/Inventory'), 'PackageDetail');
+const VerifyProduct = lazy(() => import('./pages/VerifyProduct'));
+const Recalls = lazy(() => import('./pages/Recalls'));
+const RecallDetail = named(() => import('./pages/Recalls'), 'RecallDetail');
+const Investigations = lazy(() => import('./pages/Investigations'));
+const InvestigationDetail = named(() => import('./pages/Investigations'), 'InvestigationDetail');
+const InfoRequests = lazy(() => import('./pages/InfoRequests'));
+const InfoRequestDetail = named(() => import('./pages/InfoRequests'), 'InfoRequestDetail');
+const AdverseEvents = lazy(() => import('./pages/AdverseEvents'));
+const AdverseEventDetail = named(() => import('./pages/AdverseEvents'), 'AdverseEventDetail');
+const Reports = lazy(() => import('./pages/Reports'));
+const Audit = lazy(() => import('./pages/Audit'));
+const Admin = lazy(() => import('./pages/Admin'));
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Administrator', pharmacist: 'Pharmacist', technician: 'Pharmacy technician', auditor: 'Auditor (read-only)' };
 
-/** Pages planned for Deliverable 4: shown in the menu so the full product shape is visible. */
-const LATER = [
-  { path: '/receiving', label: 'Receiving (DSCSA)' },
-  { path: '/inventory', label: 'Inventory' },
-  { path: '/recalls', label: 'Recalls' },
-  { path: '/investigations', label: 'Suspect product' },
-  { path: '/requests', label: 'Info requests' },
-  { path: '/reports', label: 'Reports' },
-  { path: '/audit', label: 'Audit trail' },
-  { path: '/admin', label: 'Administration' },
-];
+const ADMIN_PERMS = ['users.manage', 'sites.manage', 'catalog.manage', 'partners.manage', 'templates.manage'];
+
+/** Compliance & admin menu, filtered by the signed-in user's permissions. */
+function useCompliance() {
+  const { can } = useAuth();
+  return [
+    { to: '/receiving', label: 'Receiving', icon: 'box', show: can('inventory.receive') },
+    { to: '/inventory', label: 'Inventory', icon: 'kit' },
+    { to: '/verify-product', label: 'Verify a product', icon: 'check' },
+    { to: '/recalls', label: 'Recalls', icon: 'recall' },
+    { to: '/investigations', label: 'Suspect product', icon: 'alert' },
+    { to: '/requests', label: 'Info requests', icon: 'clock', show: can('requests.manage') || can('audit.read') },
+    { to: '/adverse-events', label: 'Adverse events', icon: 'sign' },
+    { to: '/reports', label: 'Reports', icon: 'dashboard', show: can('reports.read') },
+    { to: '/audit', label: 'Audit trail', icon: 'shield', show: can('audit.read') },
+    { to: '/admin', label: 'Administration', icon: 'more', show: ADMIN_PERMS.some(can) },
+  ].filter((n) => n.show !== false);
+}
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -58,6 +83,7 @@ function Shell() {
     { to: '/verify', label: 'Verify', icon: 'shield', count: pending, show: can('kits.verify') },
   ];
   const visible = nav.filter((n) => n.show !== false);
+  const compliance = useCompliance();
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -70,9 +96,9 @@ function Shell() {
             </NavLink>
           ))}
           <div className="section">Compliance & admin</div>
-          {LATER.map((l) => (
-            <NavLink key={l.path} to={l.path} style={{ opacity: 0.55 }}>
-              <Icon name="box" size={16} /> {l.label}
+          {compliance.map((n) => (
+            <NavLink key={n.to} to={n.to}>
+              <Icon name={n.icon} /> {n.label}
             </NavLink>
           ))}
         </nav>
@@ -104,7 +130,22 @@ function Shell() {
             <Route path="/verify" element={can('kits.verify') ? <VerifyQueue /> : <Navigate to="/" />} />
             <Route path="/verify/:id" element={can('kits.verify') ? <Review /> : <Navigate to="/" />} />
             <Route path="/more" element={<More />} />
-            {LATER.map((l) => <Route key={l.path} path={l.path} element={<Later title={l.label} />} />)}
+            <Route path="/receiving" element={can('inventory.receive') ? <Receiving /> : <Navigate to="/" />} />
+            <Route path="/transactions/:id" element={<TransactionDetail />} />
+            <Route path="/inventory" element={<Inventory />} />
+            <Route path="/packages/:id" element={<PackageDetail />} />
+            <Route path="/verify-product" element={<VerifyProduct />} />
+            <Route path="/recalls" element={<Recalls />} />
+            <Route path="/recalls/:id" element={<RecallDetail />} />
+            <Route path="/investigations" element={<Investigations />} />
+            <Route path="/investigations/:id" element={<InvestigationDetail />} />
+            <Route path="/requests" element={<InfoRequests />} />
+            <Route path="/requests/:id" element={<InfoRequestDetail />} />
+            <Route path="/adverse-events" element={<AdverseEvents />} />
+            <Route path="/adverse-events/:id" element={<AdverseEventDetail />} />
+            <Route path="/reports" element={can('reports.read') ? <Reports /> : <Navigate to="/" />} />
+            <Route path="/audit" element={can('audit.read') ? <Audit /> : <Navigate to="/" />} />
+            <Route path="/admin" element={ADMIN_PERMS.some(can) ? <Admin /> : <Navigate to="/" />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
           </Suspense>
@@ -126,24 +167,16 @@ function Shell() {
   );
 }
 
-function Later({ title }: { title: string }): ReactNode {
-  return (
-    <>
-      <PageHead title={title} sub="Planned for Deliverable 4 (DSCSA & compliance screens). The server API for this area is already built and tested." />
-      <div className="card"><Empty>This screen is part of the next deliverable.</Empty></div>
-    </>
-  );
-}
-
 function More() {
   const { user, logout } = useAuth();
+  const items = useCompliance();
   return (
     <>
       <PageHead title="More" sub={`${user!.full_name} · ${ROLE_LABEL[user!.role]}`} />
       <div className="card">
-        {LATER.map((l) => (
-          <NavLink key={l.path} to={l.path} className="risk-row" style={{ gridTemplateColumns: '1fr auto', color: 'inherit' }}>
-            <span>{l.label}</span><span className="badge">Deliverable 4</span>
+        {items.map((n) => (
+          <NavLink key={n.to} to={n.to} className="more-row">
+            <Icon name={n.icon} /><span>{n.label}</span><Icon name="back" size={14} className="flip" />
           </NavLink>
         ))}
       </div>

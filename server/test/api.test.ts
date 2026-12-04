@@ -221,6 +221,16 @@ test('package verification: received package verifies; unknown serial is suspect
   assert.equal(r.data.suspect, true);
 });
 
+test('investigation of a unit not in inventory identifies the product by GTIN for Form 3911', async () => {
+  const rph = await loginAs('rph.miller');
+  const site = siteId('Lakeside Surgery Center');
+  const prod = db.get("SELECT * FROM products WHERE gtin IS NOT NULL AND category = 'rx' LIMIT 1")!;
+  const r = await rph.post('/api/investigations', { site_id: site, gtin: prod.gtin, serial: 'GHOST2', lot: 'X1', expiry: '2028-01-31', source: 'verification_failure', reason: 'No receiving record' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.product_name, prod.name);
+  assert.equal(r.data.package_id, null);
+});
+
 test('suspect -> illegitimate investigation sets a 24-hour FDA notification deadline', async () => {
   const tech = await loginAs('tech.garcia');
   const rph = await loginAs('rph.miller');

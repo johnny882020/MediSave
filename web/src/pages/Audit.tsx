@@ -1,0 +1,137 @@
+import { useState } from 'react';
+import { api } from '../api';
+import { useData, Spinner, PageHead, Tabs, Field, Icon, Empty, csvHref, fmtDateTime } from '../ui';
+
+type Tab = 'log' | 'signatures';
+interface Entry { id: number; ts: string; username: string; action: string; entity_type: string | null; entity_id: string | null; site_id: number | null; details: Record<string, unknown>; ip: string | null; hash: string; prev_hash: string }
+interface Chain { ok: boolean; entries: number; firstBrokenId?: number; problem?: string; headHash: string }
+interface Sig { id: number; signer_name: string; signer_username: string; signer_role: string; meaning: string; entity_type: string; entity_id: number; record_sha256: string; signed_at: string; signature_sha256: string }
+
+/** 21 CFR Part 11 audit trail: append-only, hash-chained, with a tamper check and e-signature register. */
+export default function Audit() {
+  const [tab, setTab] = useState<Tab>('log');
+  const [chain, setChain] = useState<Chain | null>(null);
+  const [checking, setChecking] = useState(false);
+  const verify = async () => {
+    setChecking(true);
+    try {
+      setChain(await api<Chain>('/api/audit/verify'));
+    } finally {
+      setChecking(false);
+    }
+  };
+  return (
+    <>
+      <PageHead
+        title="Audit trail"
+        sub="Every create, change, signature and export is recorded with who, when and what. Entries are hash-chained, so any edit or deletion is detectable (21 CFR Part 11 §11.10(e))."
+        actions={<button className="btn" onClick={verify} disabled={checking}><Icon name="shield" /> {checking ? 'Checking…' : 'Verify integrity'}</button>}
+      />
+      {chain && (
+        <div className={`alert ${chain.ok ? 'green' : 'red'}`} style={{ marginBottom: 14 }}>
+          <Icon name={chain.ok ? 'check' : 'alert'} />
+          <div>
+            {chain.ok ? <><b>Chain intact.</b> All {chain.entries.toLocaleString()} entries verified.</> : <><b>Chain broken at entry #{chain.firstBrokenId}.</b> {chain.problem}</>}
+            <div className="tiny mono" style={{ wordBreak: 'break-all' }}>Head hash {chain.headHash}</div>
+          </div>
+        </div>
+      )}
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[['log', 'Audit log'], ['signatures', 'Electronic signatures']]} />
+      {tab === 'log' ? <Log /> : <Signatures />}
+    </>
+  );
+}
+
+function Log() {
+  const [f, setF] = useState({ username: '', action: '', entity_type: '', from: '', to: '' });
+  const [offset, setOffset] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
+  const qs = new URLSearchParams(Object.entries({ ...f, offset: String(offset) }).filter(([, v]) => v)).toString();
+  const path = `/api/audit${qs ? '?' + qs : ''}`;
+  const { data } = useData<{ total: number; rows: Entry[] }>(path, [path]);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setOffset(0); setF({ ...f, [k]: e.target.value }); };
+  return (
+    <div className="card">
+      <div className="card-body">
+        <div className="form-grid">
+          <Field label="User"><input value={f.username} onChange={set('username')} placeholder="username" /></Field>
+          <Field label="Action starts with"><input value={f.action} onChange={set('action')} placeholder="e.g. fill. or recall." /></Field>
+          <Field label="Record type">
+            <select value={f.entity_type} onChange={set('entity_type')}>
+              <option value="">All</option>
+              {['kit', 'kit_fill', 'package', 'transaction', 'recall', 'recall_match', 'investigation', 'info_request', 'adverse_event', 'user', 'site', 'product', 'trading_partner', 'template', 'session', 'audit_log'].map((t) => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}
+            </select>
+          </Field>
+          <Field label="From"><input type="date" value={f.from} onChange={set('from')} /></Field>
+          <Field label="To"><input type="date" value={f.to} onChange={set('to')} /></Field>
+        </div>
+      </div>
+      <div className="card-head" style={{ borderTop: '1px solid var(--line)' }}>
+        <span className="small muted">{data ? `${data.total.toLocaleString()} entries` : ''}</span>
+        <a className="btn sm" href={csvHref(path)}>Download CSV</a>
+      </div>
+      {!data ? <Spinner /> : !data.rows.length ? <Empty>No entries match.</Empty> : (
+        <>
+          <div className="table-wrap">
+            <table className="t">
+              <thead><tr><th>#</th><th>When</th><th>User</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
+              <tbody>
+                {data.rows.map((r) => (
+                  <tr key={r.id} className="click" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                    <td className="tiny muted">{r.id}</td>
+                    <td className="nowrap small">{fmtDateTime(r.ts)}</td>
+                    <td className="small">{r.username}</td>
+                    <td className="small mono">{r.action}</td>
+                    <td className="small">{r.entity_type ? `${r.entity_type.replace(/_/g, ' ')} ${r.entity_id ?? ''}` : '—'}</td>
+                    <td className="tiny" style={{ maxWidth: 380 }}>
+                      {open === r.id ? (
+                        <>
+                          <pre className="json">{JSON.stringify(r.details, null, 2)}</pre>
+                          <div className="mono" style={{ wordBreak: 'break-all' }}>hash {r.hash}<br />prev {r.prev_hash}{r.ip && <><br />ip {r.ip}</>}</div>
+                        </>
+                      ) : <span className="muted">{summarize(r.details)}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="card-body row" style={{ justifyContent: 'space-between' }}>
+            <button className="btn sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 200))}>Newer</button>
+            <span className="small muted">{offset + 1}–{offset + data.rows.length} of {data.total}</span>
+            <button className="btn sm" disabled={offset + 200 >= data.total} onClick={() => setOffset(offset + 200)}>Older</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function summarize(d: Record<string, unknown>) {
+  const s = Object.entries(d).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `${k}: ${v}`).join(' · ');
+  return s.length > 90 ? s.slice(0, 90) + '…' : s;
+}
+
+function Signatures() {
+  const { data } = useData<Sig[]>('/api/signatures', []);
+  if (!data) return <Spinner />;
+  return (
+    <div className="card table-wrap">
+      <table className="t">
+        <thead><tr><th>Signed</th><th>Signer</th><th>Meaning</th><th>Record</th><th>Fingerprints</th></tr></thead>
+        <tbody>
+          {data.map((s) => (
+            <tr key={s.id}>
+              <td className="nowrap small">{fmtDateTime(s.signed_at)}</td>
+              <td className="small">{s.signer_name}<div className="tiny muted">{s.signer_username} · {s.signer_role}</div></td>
+              <td className="small" style={{ maxWidth: 320 }}>{s.meaning}</td>
+              <td className="small">{s.entity_type.replace(/_/g, ' ')} #{s.entity_id}</td>
+              <td className="tiny mono" title={`record ${s.record_sha256}\nsignature ${s.signature_sha256}`}>rec {s.record_sha256.slice(0, 12)}…<br />sig {s.signature_sha256.slice(0, 12)}…</td>
+            </tr>
+          ))}
+          {!data.length && <tr><td><Empty>No signatures yet.</Empty></td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+}

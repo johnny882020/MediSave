@@ -130,7 +130,8 @@ export function openInvestigation(ctx: Ctx, input: { site_id: number; package_id
     const iid = db.insert('investigations', {
       site_id: siteId,
       package_id: pkg?.id ?? null,
-      product_id: pkg?.product_id ?? null,
+      // Unknown units (not in inventory) are still identified from the catalog by GTIN for Form 3911.
+      product_id: pkg?.product_id ?? (input.gtin ? db.get<{ id: number }>('SELECT id FROM products WHERE gtin = ?', input.gtin)?.id ?? null : null),
       gtin: pkg?.gtin ?? input.gtin ?? null,
       serial: pkg?.serial ?? input.serial ?? null,
       lot: pkg?.lot ?? input.lot ?? null,
