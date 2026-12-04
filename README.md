@@ -16,6 +16,10 @@ Electronic inventory for emergency medication kits, drugs and dietary supplement
 
 ## Try it with demo data
 
+Live demo: **https://medisave-demo.onrender.com**. Demo data only, reset whenever the service restarts; see [Deliverable 5](docs/deliverable-5-packaging.md#live-demo-on-render).
+
+Or run it yourself:
+
 ```bash
 docker compose build
 SEED_DEMO=1 docker compose up

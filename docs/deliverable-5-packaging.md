@@ -1,6 +1,6 @@
 # Deliverable 5: packaging, first installation, documentation
 
-**Status:** submitted for approval
+**Status:** approved; demo deployed
 
 ## What was built
 
@@ -40,9 +40,30 @@
 
 The Docker build in this development environment had to go through a proxy with its own certificate, so it used a temporary copy of the Dockerfile with that certificate added. The `Dockerfile` in the repository is standard and needs no changes on a normal network.
 
+## Live demo on Render
+
+**https://medisave-demo.onrender.com**: demo accounts as in the README (password `MediSave!2026`).
+
+| Setting | Value |
+|---|---|
+| Service | `medisave-demo`, Docker, built from this repository's `Dockerfile` |
+| Branch | `claude/exciting-clarke-hi07ke`, deployed automatically on every push |
+| Plan, region | Free, Frankfurt |
+| Environment | `SEED_DEMO=1`, `TRUST_PROXY=1`, `COOKIE_SECURE=1`, `PORT=10000` |
+
+Checked on the live URL:
+- the health check reports `demo: true`
+- a pharmacist signs in and the dashboard loads with no browser errors
+- the session cookie is `Secure`, `HttpOnly` and `SameSite=Strict`
+- the audit chain verifies (109 entries)
+
+**This is a demo, not a production installation.** The free plan has no persistent disk and stops after 15 minutes without traffic. The first visit after that takes about a minute, and the demo data is loaded again from scratch, so changes made by visitors do not last. Anyone with the link can sign in with the public demo accounts. Do not enter real patient or business data.
+
+For real use, choose a paid plan with a persistent disk mounted at `/data`, set `SEED_DEMO=0` and `MEDISAVE_ADMIN_PASSWORD`, and follow "Install for real use" in the README.
+
 ## Screenshots (`docs/screenshots/deliverable-5/`)
 
-01 production sign-in (no demo accounts) · 02 forced password change · 03 empty installation with Getting started · 04 first site created · 05 My account
+01 production sign-in (no demo accounts) · 02 forced password change · 03 empty installation with Getting started · 04 first site created · 05 My account · 06 live demo on Render
 
 ## Limitations
 
