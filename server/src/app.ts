@@ -84,7 +84,7 @@ export function createApp(db: Db, opts: { staticDir?: string } = {}) {
   });
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'medisave', time: new Date().toISOString() });
+    res.json({ ok: true, service: 'medisave', time: new Date().toISOString(), demo: process.env.SEED_DEMO !== '0' });
   });
 
   registerRoutes(app, db, makeHandler(db));

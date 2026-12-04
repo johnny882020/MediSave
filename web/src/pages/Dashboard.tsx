@@ -1,0 +1,154 @@
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth, useSiteQuery } from '../auth';
+import { useData, Spinner, PageHead, KitStatus, ExpiryBadge, Empty, Icon, fmtDate, ago } from '../ui';
+
+interface Dash {
+  kits: { total: number; by_status: Record<string, number>; expired: number; expiring_30: number; readiness_pct: number };
+  top_risks: { id: number; code: string; template_name: string; site_name: string; location: string | null; status: string; expires_at: string | null; expiry_band: string; risk: { score: number; band: string; reasons: string[] } }[];
+  pending_verifications: number;
+  open_recall_matches: number;
+  open_investigations: number;
+  fda_notifications_due: number;
+  open_info_requests: number;
+  stock: { in_stock: number; in_kits: number; quarantined: number; expired_in_stock: number };
+  forecast: { month: string; kits_expiring: number; packages_expiring: number }[];
+  suggestions: { kit_id: number; kit_code: string; slot_code: string; product: string; lot: string; expiry: string; days_to_expiry: number; replacement: unknown; action: string }[];
+  openfda_last_sync: string | null;
+  audit_chain: { ok: boolean; entries: number } | null;
+}
+
+export default function Dashboard() {
+  const q = useSiteQuery();
+  const { site, user, can } = useAuth();
+  const nav = useNavigate();
+  const { data: d, error } = useData<Dash>(`/api/dashboard${q}`, [q]);
+  if (error) return <div className="alert red">{error}</div>;
+  if (!d) return <Spinner />;
+  const attention = (d.kits.by_status.action_required ?? 0) + (d.kits.by_status.needs_restock ?? 0) + (d.kits.by_status.empty ?? 0) + d.kits.expired;
+  const maxF = Math.max(1, ...d.forecast.map((f) => f.packages_expiring));
+  return (
+    <>
+      <PageHead
+        title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, ${user!.full_name.split(' ')[0]}`}
+        sub={`${site ? site.name : 'All my sites'} · kit readiness overview`}
+        actions={can('kits.fill') && <Link className="btn primary" to="/scan"><Icon name="scan" /> Scan</Link>}
+      />
+
+      <div className="grid kpis" style={{ marginBottom: 16 }}>
+        <div className={`card kpi ${d.kits.readiness_pct >= 90 ? 'ok' : d.kits.readiness_pct >= 70 ? 'alert-amber' : 'alert-red'}`}>
+          <div className="label">Kit readiness</div>
+          <div className="value">{d.kits.readiness_pct}%</div>
+          <div className="meter" style={{ margin: '6px 0 4px' }}><span style={{ width: `${d.kits.readiness_pct}%` }} /></div>
+          <div className="sub">{d.kits.by_status.ready ?? 0} of {d.kits.total} kits ready</div>
+        </div>
+        <Kpi label="Kits needing action" value={attention} cls={attention ? 'alert-red' : 'ok'} sub="Recall, used, empty or expired" to="/kits?filter=attention" />
+        <Kpi label="Awaiting pharmacist" value={d.pending_verifications} cls={d.pending_verifications ? 'alert-amber' : 'ok'} sub="Remote verification queue" to={can('kits.verify') ? '/verify' : '/kits?status=pending_verification'} />
+        <Kpi label="Expiring ≤ 30 days" value={d.kits.expiring_30} cls={d.kits.expiring_30 ? 'alert-amber' : 'ok'} sub="Kits with an item near expiry" to="/kits?filter=expiring" />
+        <Kpi label="Open recall matches" value={d.open_recall_matches} cls={d.open_recall_matches ? 'alert-red' : 'ok'} sub={d.openfda_last_sync ? `openFDA synced ${ago(d.openfda_last_sync)}` : 'openFDA not synced yet'} />
+        <Kpi label="Suspect product" value={d.open_investigations} cls={d.fda_notifications_due ? 'alert-red' : d.open_investigations ? 'alert-amber' : 'ok'} sub={d.fda_notifications_due ? `${d.fda_notifications_due} FDA notification due` : 'Open DSCSA investigations'} />
+      </div>
+
+      <div className="grid two">
+        <div className="card">
+          <div className="card-head"><h2>Highest-risk kits</h2><Link to="/kits" className="small">All kits →</Link></div>
+          {d.top_risks.length === 0 ? (
+            <Empty>All kits are ready and in date.</Empty>
+          ) : (
+            d.top_risks.map((k) => (
+              <div key={k.id} className="risk-row" style={{ cursor: 'pointer' }} onClick={() => nav(`/kits/${k.id}`)}>
+                <div>
+                  <div style={{ fontWeight: 750, color: 'var(--navy)' }}>{k.code}</div>
+                  <KitStatus status={k.status} expired={k.expiry_band === 'expired'} />
+                </div>
+                <div className="small">
+                  <div>{k.template_name}{k.location ? <span className="muted"> · {k.location}</span> : null}</div>
+                  <div className="muted tiny">{k.risk.reasons.join(' · ')}</div>
+                </div>
+                <div className={`score ${k.risk.band}`}>{k.risk.score}</div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="stack">
+          <div className="card">
+            <div className="card-head"><h2>Expiry forecast</h2><span className="tiny muted">Units expiring per month</span></div>
+            <div className="card-body">
+              <div className="bars">
+                {d.forecast.map((f, i) => (
+                  <div className="bar" key={f.month}>
+                    <div className="v">{f.packages_expiring}</div>
+                    <div className={`col ${i > 1 ? 'soft' : ''}`} style={{ height: `${(f.packages_expiring / maxF) * 100}%` }} />
+                    <div className="m">{new Date(f.month + '-01T00:00:00Z').toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="tiny muted" style={{ marginTop: 8 }}>Plan restocking workload ahead: {d.forecast.slice(0, 2).reduce((a, f) => a + f.kits_expiring, 0)} kit(s) reach their earliest expiry within two months.</div>
+            </div>
+          </div>
+          <div className="card">
+            <div className="card-head"><h2>Stock</h2></div>
+            <div className="card-body grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', textAlign: 'center' }}>
+              <Mini n={d.stock.in_stock} l="In pharmacy stock" />
+              <Mini n={d.stock.in_kits} l="In kits" />
+              <Mini n={d.stock.quarantined} l="Quarantined" warn={d.stock.quarantined > 0} />
+              <Mini n={d.stock.expired_in_stock} l="Expired, not removed" warn={d.stock.expired_in_stock > 0} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 16 }}>
+        <div className="card-head">
+          <h2>AI suggestions: first-expire-first-out replacements</h2>
+          <span className="badge blue">Next 45 days</span>
+        </div>
+        {d.suggestions.length === 0 ? (
+          <Empty>No kit items expire in the next 45 days.</Empty>
+        ) : (
+          <div className="table-wrap">
+            <table className="t">
+              <thead><tr><th>Kit / slot</th><th>Item</th><th>Expires</th><th>Suggested action</th></tr></thead>
+              <tbody>
+                {d.suggestions.map((s) => (
+                  <tr key={`${s.kit_id}-${s.slot_code}-${s.lot}`} className="click" onClick={() => nav(`/kits/${s.kit_id}`)}>
+                    <td className="nowrap"><b>{s.kit_code}</b> / {s.slot_code}</td>
+                    <td>{s.product}<div className="tiny muted">Lot {s.lot}</div></td>
+                    <td className="nowrap"><ExpiryBadge date={s.expiry} /><div className="tiny muted">{fmtDate(s.expiry)}</div></td>
+                    <td className="small">{s.replacement ? s.action : <span style={{ color: 'var(--red)' }}>{s.action}</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {d.audit_chain && (
+        <div className={`alert ${d.audit_chain.ok ? 'green' : 'red'}`} style={{ marginTop: 16 }}>
+          <Icon name="shield" />
+          <div>
+            <b>Audit trail {d.audit_chain.ok ? 'intact' : 'BROKEN'}</b> · {d.audit_chain.entries.toLocaleString()} hash-chained entries verified just now (21 CFR 11.10(e)).
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Kpi({ label, value, sub, cls, to }: { label: string; value: number; sub: string; cls: string; to?: string }) {
+  const body = (
+    <div className={`card kpi ${cls}`} style={{ height: '100%' }}>
+      <div className="label">{label}</div>
+      <div className="value">{value}</div>
+      <div className="sub">{sub}</div>
+    </div>
+  );
+  return to ? <Link to={to} style={{ color: 'inherit', textDecoration: 'none' }}>{body}</Link> : body;
+}
+const Mini = ({ n, l, warn }: { n: number; l: string; warn?: boolean }) => (
+  <div>
+    <div style={{ fontSize: '1.35rem', fontWeight: 750, color: warn ? 'var(--red)' : 'var(--navy)' }}>{n}</div>
+    <div className="tiny muted">{l}</div>
+  </div>
+);

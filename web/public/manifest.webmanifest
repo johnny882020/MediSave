@@ -1,0 +1,1 @@
+{ "name": "MediSave", "short_name": "MediSave", "start_url": "/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#0f2a44", "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }
