@@ -287,6 +287,51 @@ test('audit trail: hash chain verifies and detects tampering', async () => {
   assert.equal(r.data.firstBrokenId, 5);
 });
 
+test('scan log: every scan a user enters is stored with its result, and cannot be altered', async () => {
+  const tech = await loginAs('tech.garcia');
+  const site = siteId('Lakeside Surgery Center');
+  // Scans from the earlier workflow tests were stored by the server.
+  const wrong = db.get("SELECT * FROM scan_events WHERE context = 'fill_slot' AND code = 'wrong_slot'")!;
+  assert.equal(wrong.result, 'rejected');
+  assert.ok(wrong.fill_id && wrong.kit_id && wrong.site_id);
+  assert.ok(db.get("SELECT 1 FROM scan_events WHERE context = 'fill_slot' AND result = 'ok' AND package_id IS NOT NULL"));
+  assert.ok(db.get("SELECT 1 FROM scan_events WHERE context = 'verify' AND result = 'suspect' AND serial = 'GHOST1'"));
+
+  // Lookup with the camera, then an unreadable code typed on the receiving screen.
+  const p = db.get('SELECT * FROM packages WHERE site_id = ? AND serial IS NOT NULL LIMIT 1', site)!;
+  let r = await tech.post('/api/scan/parse', { raw: buildGs1({ gtin: p.gtin, expiry: p.expiry, lot: p.lot, serial: p.serial }), context: 'lookup', site_id: site, input_method: 'camera' });
+  assert.equal(r.status, 200);
+  r = await tech.post('/api/scan/parse', { raw: 'hello world', context: 'receiving', site_id: site, input_method: 'manual' });
+  assert.equal(r.status, 200);
+  const [unreadable, found] = db.all('SELECT * FROM scan_events ORDER BY id DESC LIMIT 2');
+  assert.equal(unreadable.result, 'unreadable');
+  assert.equal(unreadable.context, 'receiving');
+  assert.equal(unreadable.input_method, 'manual');
+  assert.equal(found.result, 'ok');
+  assert.equal(found.input_method, 'camera');
+  assert.equal(found.package_id, p.id);
+  assert.equal(found.serial, p.serial);
+  assert.equal(found.user_id, db.get("SELECT id FROM users WHERE username = 'tech.garcia'")!.id);
+
+  // A scan the screen refused before calling the server is stored too.
+  r = await tech.post('/api/scans', { context: 'fill_item', raw: 'MSS:1:A1', input_method: 'scanner', message: 'Slot label scanned before the medication' });
+  assert.equal(r.status, 200);
+  assert.equal(db.get('SELECT result FROM scan_events ORDER BY id DESC LIMIT 1')!.result, 'rejected');
+
+  // Pharmacists, administrators and auditors can read it; technicians cannot.
+  assert.equal((await tech.get('/api/scans')).status, 403);
+  const rph = await loginAs('rph.miller');
+  r = await rph.get(`/api/scans?site_id=${site}&q=${encodeURIComponent(p.serial)}`);
+  assert.equal(r.status, 200);
+  assert.ok(r.data.some((x: any) => x.package_id === p.id && x.context === 'lookup'));
+  r = await rph.get('/api/scans?format=csv');
+  assert.match(r.data, /^time_utc,user,site,screen,input,scanned/);
+
+  // Append-only.
+  assert.throws(() => db.run('DELETE FROM scan_events'), /append-only/);
+  assert.throws(() => db.run("UPDATE scan_events SET result = 'ok'"), /append-only/);
+});
+
 test('DSCSA records cannot be deleted', () => {
   assert.throws(() => db.run('DELETE FROM transactions WHERE id = 1'), /6 years/);
   assert.throws(() => db.run('DELETE FROM signatures WHERE id = 1'), /immutable/);

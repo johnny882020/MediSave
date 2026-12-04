@@ -378,6 +378,33 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE INDEX IF NOT EXISTS audit_entity_ix ON audit_log(entity_type, entity_id);
 CREATE INDEX IF NOT EXISTS audit_ts_ix ON audit_log(ts);
 
+-- Every barcode a user scans or types on a scanning screen, with what MediSave did with it.
+-- Append-only: the scan record is part of the electronic record (21 CFR 11.10(e)).
+CREATE TABLE IF NOT EXISTS scan_events (
+  id INTEGER PRIMARY KEY,
+  ts TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  site_id INTEGER REFERENCES sites(id),
+  context TEXT NOT NULL CHECK (context IN ('lookup','receiving','fill_item','fill_slot','verify')),
+  input_method TEXT CHECK (input_method IN ('camera','scanner','manual')),
+  raw TEXT NOT NULL,
+  kind TEXT,
+  gtin TEXT, serial TEXT, lot TEXT, expiry TEXT, ndc10 TEXT, upc TEXT, kit_code TEXT, slot_code TEXT,
+  result TEXT NOT NULL CHECK (result IN ('ok','rejected','not_found','unreadable','suspect','needs_input')),
+  code TEXT,
+  message TEXT,
+  product_id INTEGER REFERENCES products(id),
+  package_id INTEGER REFERENCES packages(id),
+  kit_id INTEGER REFERENCES kits(id),
+  fill_id INTEGER REFERENCES kit_fills(id)
+);
+CREATE INDEX IF NOT EXISTS scan_events_ts_ix ON scan_events(ts);
+CREATE INDEX IF NOT EXISTS scan_events_site_ix ON scan_events(site_id, ts);
+CREATE TRIGGER IF NOT EXISTS scan_events_no_update BEFORE UPDATE ON scan_events
+BEGIN SELECT RAISE(ABORT, 'scan_events is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS scan_events_no_delete BEFORE DELETE ON scan_events
+BEGIN SELECT RAISE(ABORT, 'scan_events is append-only'); END;
+
 -- 21 CFR Part 11 §11.10(e): audit trails and signatures must not obscure previously recorded information.
 CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log
 BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;

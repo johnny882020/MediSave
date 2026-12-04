@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth, useSiteQuery } from '../auth';
 import { post, ApiError } from '../api';
 import { useData, Spinner, PageHead, Icon, Tabs, Field, SitePicker, KV, StatusBadge, PACKAGE_STATUS, useToast, Empty, ExpiryBadge, fmtDate, fmtDateTime } from '../ui';
-import { Scanner, beep } from '../components/Scanner';
+import { Scanner, beep, type InputMethod } from '../components/Scanner';
 
 interface Partner { id: number; name: string; partner_type: string; authorized: number; authorization_problem: string | null; gln: string | null }
 interface Product { id: number; name: string; strength: string | null; category: string; gtin: string | null; dscsa_covered: number }
@@ -55,10 +55,10 @@ function ManualReceive() {
   const [msg, setMsg] = useState<string | null>(null);
   if (!partners || !products) return <Spinner />;
 
-  const onScan = async (raw: string) => {
+  const onScan = async (raw: string, method: InputMethod) => {
     setMsg(null);
     try {
-      const r = await post<{ parsed: { gtin?: string; serial?: string; lot?: string; expiry?: string; kind: string }; product: Product | null; package: unknown }>('/api/scan/parse', { raw });
+      const r = await post<{ parsed: { gtin?: string; serial?: string; lot?: string; expiry?: string; kind: string }; product: Product | null; package: unknown }>('/api/scan/parse', { raw, context: 'receiving', site_id: site, input_method: method });
       if (!r.product) {
         beep(false);
         setMsg(r.parsed.kind === 'unknown' ? 'Not a product barcode.' : `GTIN ${r.parsed.gtin ?? ''} is not in the catalog. Add it under Administration › Products, or import the EPCIS file (it carries product master data).`);

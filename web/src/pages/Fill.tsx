@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { api, post, ApiError } from '../api';
 import { useData, Spinner, PageHead, Icon, Modal, SignatureDialog, useToast, ExpiryBadge, fmtDate, fmtDateTime } from '../ui';
-import { Scanner, beep, type ScannerHandle } from '../components/Scanner';
+import { Scanner, beep, type ScannerHandle, type InputMethod } from '../components/Scanner';
 import { SlotGrid, type Kit, type Item, type Slot } from './KitDetail';
 
 interface Scan { id: number; ts: string; action: 'add' | 'remove' | 'reject'; slot_code: string | null; product_name: string | null; lot: string | null; expiry: string | null; result: string; message: string | null; user_name: string }
@@ -71,12 +71,12 @@ export default function Fill() {
   };
   const refresh = async () => setData(await api<FillData>(`/api/fills/${fill.id}`));
 
-  const place = async (slotRaw: string, lotV?: string, expV?: string) => {
+  const place = async (slotRaw: string, lotV?: string, expV?: string, method?: InputMethod) => {
     if (!item) return;
     setBusy(true);
     try {
       const r = await post<{ slot_code: string; product: string; lot: string; expiry: string; serial: string | null; days_to_expiry: number; fill: FillData }>(`/api/fills/${fill.id}/place`, {
-        item: item.raw, slot: slotRaw, lot: lotV || undefined, expiry: expV || undefined,
+        item: item.raw, slot: slotRaw, lot: lotV || undefined, expiry: expV || undefined, input_method: method,
       });
       beep(true);
       setFeedback({ kind: 'ok', title: `${r.product} placed in ${r.slot_code}`, detail: `Lot ${r.lot}${r.serial ? ` · SN ${r.serial}` : ''} · expires ${fmtDate(r.expiry)} (${r.days_to_expiry} days)` });
@@ -99,23 +99,27 @@ export default function Fill() {
     }
   };
 
-  const onScan = async (raw: string) => {
+  const onScan = async (raw: string, method: InputMethod) => {
     if (busy) return;
+    // Scans refused here never reach the server's checks; record them anyway (scan log).
+    const logRefused = (message: string) => post('/api/scans', { context: step === 'item' ? 'fill_item' : 'fill_slot', raw, fill_id: fill.id, input_method: method, message }).catch(() => {});
     const isSlot = raw.toUpperCase().startsWith('MSS:');
     if (raw.toUpperCase().startsWith('MSK:')) {
+      logRefused('Kit label scanned instead of ' + (step === 'item' ? 'a medication' : 'a slot label'));
       setFeedback({ kind: 'info', title: 'That is the kit label', detail: step === 'item' ? 'Scan a medication barcode.' : 'Scan the slot label inside the kit.' });
       return;
     }
-    if (step === 'slot' && isSlot) return place(raw);
+    if (step === 'slot' && isSlot) return place(raw, undefined, undefined, method);
     if (step === 'item' && isSlot) {
       beep(false);
+      logRefused('Slot label scanned before the medication');
       setFeedback({ kind: 'bad', title: 'Scan the medication first', detail: 'Step 1 is the item barcode, step 2 is the slot label.' });
       return;
     }
     // item scan (or a new item scanned instead of a slot: replace it)
     setBusy(true);
     try {
-      const p = await post<Preview>('/api/scan/parse', { raw });
+      const p = await post<Preview>('/api/scan/parse', { raw, context: 'fill_item', fill_id: fill.id, input_method: method });
       if (!p.product) {
         beep(false);
         setFeedback({ kind: 'bad', title: 'Unknown product', detail: p.parsed.kind === 'unknown' ? 'This barcode is not a recognised medication code.' : 'This product is not in the catalog. Receive it into inventory first.' });

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth, useSiteQuery } from '../auth';
 import { post, ApiError } from '../api';
 import { useData, PageHead, Icon, SitePicker, Field, useToast, fmtDateTime } from '../ui';
-import { Scanner, beep } from '../components/Scanner';
+import { Scanner, beep, type InputMethod } from '../components/Scanner';
 
 interface Result {
   id: number; result: 'verified' | 'not_verified'; suspect: boolean;
@@ -27,10 +27,10 @@ export default function VerifyProduct() {
   const [err, setErr] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const { data: history, reload } = useData<{ id: number; gtin: string; serial: string | null; lot: string | null; result: string; requested_at: string; requested_by_name: string; reasons: string[] }[]>(`/api/verify/history${q}`, [q]);
-  const onScan = async (raw: string) => {
+  const onScan = async (raw: string, method: InputMethod) => {
     setErr(null);
     try {
-      const res = await post<Result>('/api/verify', { site_id: site, raw });
+      const res = await post<Result>('/api/verify', { site_id: site, raw, input_method: method });
       beep(res.result === 'verified');
       setR(res);
       setReason(res.checks.filter((c) => !c.ok).map((c) => c.check + (c.detail ? ` (${c.detail})` : '')).join('; '));

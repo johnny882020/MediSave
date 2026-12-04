@@ -13,23 +13,46 @@ async function makeReader() {
 }
 
 let audio: AudioContext | null = null;
-/** Short confirmation tone (high = accepted, low = rejected) plus vibration on phones. */
+/**
+ * Scan feedback that does not rely on one sense (FDA human factors guidance, Table B.1):
+ * the screen always shows the result in words and colour; in addition a sound and, on phones,
+ * a vibration. Tones combine several frequencies so that users with high-frequency hearing loss
+ * or in a noisy room can still hear them, and accept/reject differ in pitch, rhythm and length.
+ *   accepted: one short rising two-note chirp; rejected: three low buzzes.
+ */
 export function beep(ok: boolean) {
   try {
     audio ??= new AudioContext();
-    const o = audio.createOscillator();
-    const g = audio.createGain();
-    o.frequency.value = ok ? 1320 : 220;
-    o.type = ok ? 'sine' : 'square';
-    g.gain.value = 0.08;
-    o.connect(g).connect(audio.destination);
-    o.start();
-    o.stop(audio.currentTime + (ok ? 0.12 : 0.35));
+    const t0 = audio.currentTime;
+    const tone = (freqs: number[], start: number, dur: number, type: OscillatorType) => {
+      const g = audio!.createGain();
+      g.gain.setValueAtTime(0.0001, t0 + start);
+      g.gain.exponentialRampToValueAtTime(0.09, t0 + start + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dur);
+      g.connect(audio!.destination);
+      for (const f of freqs) {
+        const o = audio!.createOscillator();
+        o.type = type;
+        o.frequency.value = f;
+        o.connect(g);
+        o.start(t0 + start);
+        o.stop(t0 + start + dur + 0.02);
+      }
+    };
+    if (ok) {
+      tone([880, 1760], 0, 0.08, 'sine');
+      tone([1175, 2350], 0.09, 0.1, 'sine');
+    } else {
+      for (const s of [0, 0.22, 0.44]) tone([220, 330, 660], s, 0.16, 'square');
+    }
   } catch {
-    /* audio not available */
+    /* audio not available: the on-screen message still shows the result */
   }
-  navigator.vibrate?.(ok ? 60 : [120, 60, 120]);
+  navigator.vibrate?.(ok ? 60 : [150, 80, 150, 80, 150]);
 }
+
+/** How the code reached MediSave: phone camera, a handheld scanner (keyboard wedge), or typed. */
+export type InputMethod = 'camera' | 'scanner' | 'manual';
 
 export interface ScannerHandle { focus: () => void }
 
@@ -37,24 +60,32 @@ export interface ScannerHandle { focus: () => void }
  * Accepts barcodes from (a) a Bluetooth/USB scanner acting as a keyboard (types the code and Enter),
  * (b) the phone camera, or (c) manual typing. The camera stays on between scans.
  */
-export const Scanner = forwardRef<ScannerHandle, { onScan: (text: string) => void; prompt: string; disabled?: boolean }>(function Scanner({ onScan, prompt, disabled }, ref) {
+export const Scanner = forwardRef<ScannerHandle, { onScan: (text: string, method: InputMethod) => void; prompt: string; disabled?: boolean }>(function Scanner({ onScan, prompt, disabled }, ref) {
   const [text, setText] = useState('');
   const [camera, setCamera] = useState(false);
   const [camErr, setCamErr] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const last = useRef<{ t: string; at: number }>({ t: '', at: 0 });
+  // Handheld scanners "type" a whole code in a few milliseconds; people do not.
+  const typing = useRef<{ first: number; keys: number; pasted: boolean }>({ first: 0, keys: 0, pasted: false });
   const cb = useRef(onScan);
   cb.current = onScan;
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));
 
-  const emit = (raw: string) => {
+  const emit = (raw: string, method: InputMethod) => {
     const t = raw.replace(/\r|\n/g, '').trim();
     if (!t) return;
     const now = Date.now();
     if (t === last.current.t && now - last.current.at < 2500) return; // the camera sees the same code many times a second
     last.current = { t, at: now };
-    cb.current(t);
+    cb.current(t, method);
+  };
+  const keyedMethod = (): InputMethod => {
+    const k = typing.current;
+    const perKey = k.keys > 1 ? (Date.now() - k.first) / k.keys : Infinity;
+    typing.current = { first: 0, keys: 0, pasted: false };
+    return !k.pasted && perKey < 35 ? 'scanner' : 'manual';
   };
 
   useEffect(() => {
@@ -66,7 +97,7 @@ export const Scanner = forwardRef<ScannerHandle, { onScan: (text: string) => voi
     makeReader()
       .then((reader) =>
         reader.decodeFromConstraints({ video: { facingMode: 'environment', width: { ideal: 1280 } } }, el, (res) => {
-          if (res) emit(res.getText());
+          if (res) emit(res.getText(), 'camera');
         }),
       )
       .then((c) => {
@@ -108,11 +139,15 @@ export const Scanner = forwardRef<ScannerHandle, { onScan: (text: string) => voi
           autoCapitalize="off"
           spellCheck={false}
           onChange={(e) => setText(e.target.value)}
+          onPaste={() => { typing.current.pasted = true; }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              emit(text);
+              emit(text, keyedMethod());
               setText('');
+            } else if (e.key.length === 1) {
+              if (!typing.current.keys) typing.current.first = Date.now();
+              typing.current.keys++;
             }
           }}
           aria-label={prompt}

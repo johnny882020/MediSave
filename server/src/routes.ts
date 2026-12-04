@@ -16,6 +16,7 @@ import * as kits from './services/kits.ts';
 import * as rc from './services/recalls.ts';
 import * as comp from './services/compliance.ts';
 import * as ins from './services/insights.ts';
+import * as scans from './services/scanlog.ts';
 
 type MakeHandler = (perm: Permission | null, fn: Handler) => (req: Request, res: Response) => Promise<void>;
 
@@ -287,13 +288,58 @@ export function registerRoutes(app: Express, db: Db, h: MakeHandler) {
     return { ...p, history, recalls, verifications };
   }));
   app.post('/api/scan/parse', h(null, (ctx, req) => {
-    const raw = str(b(req).raw, 'raw', { required: true, max: 500 })!;
+    const x = b(req);
+    const raw = str(x.raw, 'raw', { required: true, max: 500 })!;
+    const context = oneOf(x.context, 'context', ['lookup', 'receiving', 'fill_item'] as const) ?? 'lookup';
+    const fillId = int(x.fill_id, 'fill_id');
+    let siteId = int(x.site_id, 'site_id');
+    if (fillId) siteId = db.get<{ site_id: number }>('SELECT k.site_id FROM kit_fills f JOIN kits k ON k.id = f.kit_id WHERE f.id = ?', fillId)?.site_id ?? siteId;
+    if (siteId && !ctx.user.site_ids.includes(siteId)) siteId = null;
     const parsed = parseBarcode(raw);
     const product = parsed.gtin || parsed.ndc10 || parsed.upc ? inv.findProduct(ctx, { gtin: parsed.gtin, ndc10: parsed.ndc10, upc: parsed.upc }) : undefined;
-    const pkg = parsed.gtin && parsed.serial ? db.get(`${inv.PACKAGE_SELECT} WHERE p.gtin = ? AND p.serial = ?`, parsed.gtin, parsed.serial) : undefined;
-    const kit = parsed.kind === 'kit_label' ? db.get('SELECT id, code, site_id FROM kits WHERE code = ?', parsed.kitCode) : undefined;
-    if (pkg && !ctx.user.site_ids.includes(pkg.site_id)) return { parsed, product: product ?? null, package: null, kit: null };
-    return { parsed, product: product ?? null, package: pkg ?? null, kit: kit && ctx.user.site_ids.includes(kit.site_id) ? kit : null };
+    let pkg = parsed.gtin && parsed.serial ? db.get(`${inv.PACKAGE_SELECT} WHERE p.gtin = ? AND p.serial = ?`, parsed.gtin, parsed.serial) : undefined;
+    let kit = parsed.kind === 'kit_label' ? db.get('SELECT id, code, site_id FROM kits WHERE code = ?', parsed.kitCode) : undefined;
+    if (pkg && !ctx.user.site_ids.includes(pkg.site_id)) pkg = undefined;
+    if (kit && !ctx.user.site_ids.includes(kit.site_id)) kit = undefined;
+    const found = !!(product || pkg || kit || parsed.kind === 'slot_label');
+    scans.recordScan(ctx, {
+      context, raw, parsed, input_method: scans.inputMethod(x.input_method), fill_id: fillId,
+      site_id: siteId ?? pkg?.site_id ?? kit?.site_id ?? null,
+      result: parsed.kind === 'unknown' ? 'unreadable' : found ? 'ok' : 'not_found',
+      message: parsed.kind === 'unknown' ? parsed.warnings[0] : found ? null : 'Not in the catalog or inventory',
+      product_id: product?.id ?? pkg?.product_id ?? null, package_id: pkg?.id ?? null, kit_id: kit?.id ?? null,
+    });
+    return { parsed, product: product ?? null, package: pkg ?? null, kit: kit ?? null };
+  }));
+  // Scans the screen refused before calling the server (e.g. a slot label scanned at the item step).
+  app.post('/api/scans', h(null, (ctx, req) => {
+    const x = b(req);
+    const fillId = int(x.fill_id, 'fill_id');
+    const fill = fillId ? db.get<{ kit_id: number; site_id: number }>('SELECT f.kit_id, k.site_id FROM kit_fills f JOIN kits k ON k.id = f.kit_id WHERE f.id = ?', fillId) : undefined;
+    if (fill) requireSite(ctx, fill.site_id);
+    scans.recordScan(ctx, {
+      context: oneOf(x.context, 'context', scans.SCAN_CONTEXTS, { required: true })!,
+      raw: str(x.raw, 'raw', { required: true, max: 500 })!,
+      input_method: scans.inputMethod(x.input_method), result: 'rejected', code: 'wrong_step',
+      message: str(x.message, 'message', { max: 300 }), fill_id: fill ? fillId : null, kit_id: fill?.kit_id ?? null, site_id: fill?.site_id ?? null,
+    });
+    return { ok: true };
+  }));
+  app.get('/api/scans', h('audit.read', (ctx, req, res) => {
+    const q = req.query;
+    const rows = scans.listScans(ctx, {
+      site_id: q.site_id, user_id: q.user_id ? Number(q.user_id) : undefined,
+      context: q.context ? String(q.context) : undefined, result: q.result ? String(q.result) : undefined,
+      q: q.q ? String(q.q).slice(0, 60) : undefined, from: q.from ? String(q.from) : undefined, to: q.to ? String(q.to) : undefined,
+      limit: q.format === 'csv' ? 5000 : 500,
+    });
+    if (q.format === 'csv') {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="scan-log-${todayIso()}.csv"`);
+      res.send(scans.scansCsv(rows));
+      return undefined;
+    }
+    return rows;
   }));
 
   const receiveItems = (items: unknown): inv.ReceiveItem[] => {
@@ -413,7 +459,21 @@ export function registerRoutes(app: Express, db: Db, h: MakeHandler) {
   app.get('/api/fills/:id', h(null, (ctx, req) => kits.fillDetail(ctx, id(req))));
   app.post('/api/fills/:id/place', h('kits.fill', (ctx, req) => {
     const x = b(req);
-    return kits.placeItem(ctx, id(req), { item: String(x.item ?? ''), slot: String(x.slot ?? ''), lot: str(x.lot, 'lot', { max: 20 }), expiry: isoDate(x.expiry, 'expiry') });
+    const fillId = id(req);
+    const slotRaw = String(x.slot ?? '');
+    const fill = db.get<{ kit_id: number; site_id: number }>('SELECT f.kit_id, k.site_id FROM kit_fills f JOIN kits k ON k.id = f.kit_id WHERE f.id = ?', fillId);
+    const rec = { context: 'fill_slot' as const, raw: slotRaw, fill_id: fill ? fillId : null, kit_id: fill?.kit_id ?? null, site_id: fill?.site_id ?? null, input_method: scans.inputMethod(x.input_method) };
+    try {
+      const r = kits.placeItem(ctx, fillId, { item: String(x.item ?? ''), slot: slotRaw, lot: str(x.lot, 'lot', { max: 20 }), expiry: isoDate(x.expiry, 'expiry') });
+      const placed = db.get<{ id: number; product_id: number }>('SELECT id, product_id FROM packages WHERE id = (SELECT package_id FROM fill_scans WHERE fill_id = ? AND action = \'add\' ORDER BY id DESC LIMIT 1)', fillId);
+      scans.recordScan(ctx, { ...rec, result: 'ok', message: `Item placed (${String(x.item ?? '').slice(0, 60)})`, package_id: placed?.id ?? null, product_id: placed?.product_id ?? null });
+      return r;
+    } catch (e) {
+      const d = (e as HttpError & { details?: { code?: string } }).details;
+      const code = d?.code ?? null;
+      scans.recordScan(ctx, { ...rec, result: code === 'needs_lot_expiry' ? 'needs_input' : 'rejected', code, message: (e as Error).message });
+      throw e;
+    }
   }));
   app.post('/api/fills/:id/remove', h('kits.fill', (ctx, req) => kits.removeItem(ctx, id(req), int(b(req).package_id, 'package_id', { required: true })!, String(b(req).reason) as kits.RemovalReason)));
   app.post('/api/fills/:id/submit', h('kits.fill', (ctx, req) => kits.submitFill(ctx, id(req), { seal_number: str(b(req).seal_number, 'seal_number', { max: 40 }), notes: str(b(req).notes, 'notes', { max: 500 }), password: b(req).password ? String(b(req).password) : undefined })));
@@ -499,9 +559,19 @@ export function registerRoutes(app: Express, db: Db, h: MakeHandler) {
   app.post('/api/recall-matches/:id/resolve', h('recalls.resolve', (ctx, req) => comp.resolveRecallMatch(ctx, id(req), { resolution: oneOf(b(req).resolution, 'resolution', ['removed', 'not_affected'] as const, { required: true })!, note: String(b(req).note ?? ''), password: String(b(req).password ?? '') })));
 
   // ---------------------------------------------------------------- verification -----------
-  app.post('/api/verify', h(null, (ctx, req) => {
+  app.post('/api/verify', h(null, async (ctx, req) => {
     const x = b(req);
-    return comp.verifyProduct(ctx, { site_id: int(x.site_id, 'site_id', { required: true })!, raw: str(x.raw, 'raw', { max: 500 }) ?? undefined, gtin: str(x.gtin, 'gtin', { max: 14 }) ?? undefined, serial: str(x.serial, 'serial', { max: 20 }) ?? undefined, lot: str(x.lot, 'lot', { max: 20 }) ?? undefined, expiry: isoDate(x.expiry, 'expiry') ?? undefined });
+    const input = { site_id: int(x.site_id, 'site_id', { required: true })!, raw: str(x.raw, 'raw', { max: 500 }) ?? undefined, gtin: str(x.gtin, 'gtin', { max: 14 }) ?? undefined, serial: str(x.serial, 'serial', { max: 20 }) ?? undefined, lot: str(x.lot, 'lot', { max: 20 }) ?? undefined, expiry: isoDate(x.expiry, 'expiry') ?? undefined };
+    const raw = input.raw ?? [input.gtin && `GTIN ${input.gtin}`, input.serial && `SN ${input.serial}`, input.lot && `LOT ${input.lot}`, input.expiry && `EXP ${input.expiry}`].filter(Boolean).join(' ');
+    const rec = { context: 'verify' as const, raw, site_id: ctx.user.site_ids.includes(input.site_id) ? input.site_id : null, input_method: input.raw ? scans.inputMethod(x.input_method) : 'manual' as const };
+    try {
+      const r = (await comp.verifyProduct(ctx, input)) as Row;
+      scans.recordScan(ctx, { ...rec, result: r.result === 'verified' ? 'ok' : 'suspect', code: r.result, message: r.result === 'verified' ? 'Verified' : 'Not verified', product_id: r.product?.id ?? null, package_id: r.package_id ?? r.package?.id ?? null });
+      return r;
+    } catch (e) {
+      scans.recordScan(ctx, { ...rec, result: 'rejected', message: (e as Error).message });
+      throw e;
+    }
   }));
   app.get('/api/verify/history', h(null, (ctx, req) => {
     const f = siteFilter(ctx, req.query.site_id, 'v.site_id');

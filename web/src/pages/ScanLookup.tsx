@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { useAuth } from '../auth';
 import { Link, useNavigate } from 'react-router-dom';
 import { post } from '../api';
 import { PageHead, Icon, ExpiryBadge, fmtDate } from '../ui';
-import { Scanner, beep } from '../components/Scanner';
+import { Scanner, beep, type InputMethod } from '../components/Scanner';
 
 interface Result {
   raw: string;
@@ -17,12 +18,13 @@ const STATUS: Record<string, string> = { in_stock: 'In pharmacy stock', in_kit: 
 /** "Scan anything": kit label opens the kit; a medication shows where that exact unit is and its history. */
 export default function ScanLookup() {
   const nav = useNavigate();
+  const { siteId } = useAuth();
   const [r, setR] = useState<Result | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const onScan = async (raw: string) => {
+  const onScan = async (raw: string, method: InputMethod) => {
     setErr(null);
     try {
-      const res = await post<Omit<Result, 'raw'>>('/api/scan/parse', { raw });
+      const res = await post<Omit<Result, 'raw'>>('/api/scan/parse', { raw, context: 'lookup', site_id: siteId, input_method: method });
       if (res.kit) {
         beep(true);
         nav(`/kits/${res.kit.id}`);
