@@ -6,3 +6,9 @@ data/
 *.db-wal
 *.db-shm
 .env
+.env.*
+!.env.example
+build/
+coverage/
+*.log
+.claude/settings.local.json
