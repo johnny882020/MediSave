@@ -1,6 +1,6 @@
 # Deliverable 2 of 5: Working server (API) + tests
 
-> Status: **awaiting approval**
+> Status: **approved**
 
 ## Summary
 

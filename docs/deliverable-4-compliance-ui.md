@@ -1,6 +1,6 @@
 # Deliverable 4: DSCSA and compliance interface
 
-**Status:** submitted for approval
+**Status:** approved
 
 ## What was built
 

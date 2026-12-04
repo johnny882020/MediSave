@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { Db } from './db.ts';
 import { createApp } from './app.ts';
 import { seedIfEmpty } from './seed.ts';
+import { bootstrapAdmin } from './bootstrap.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dbFile = resolve(process.env.DATABASE_FILE ?? join(here, '../../data/medisave.db'));
@@ -10,6 +11,15 @@ const port = Number(process.env.PORT ?? 3000);
 
 const db = new Db(dbFile);
 if (process.env.SEED_DEMO !== '0') seedIfEmpty(db);
+else {
+  try {
+    if (bootstrapAdmin(db) === 'created') console.log('Created the first administrator. Sign in and choose a new password.');
+  } catch (e) {
+    console.error((e as Error).message);
+    db.close();
+    process.exit(1);
+  }
+}
 
 const app = createApp(db, { staticDir: resolve(process.env.STATIC_DIR ?? join(here, '../../web/dist')) });
 const server = app.listen(port, () => {

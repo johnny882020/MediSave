@@ -1,6 +1,6 @@
 # Deliverable 3: Mobile-first interface for the core kit workflow
 
-**Status:** submitted for approval
+**Status:** approved
 
 ## What was built
 

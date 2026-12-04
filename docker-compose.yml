@@ -1,0 +1,21 @@
+# Production: copy .env.example to .env, set MEDISAVE_ADMIN_PASSWORD, then `docker compose up -d`.
+# Demo with sample data instead: `SEED_DEMO=1 docker compose up` on an empty volume.
+# Put MediSave behind an HTTPS reverse proxy (nginx, Caddy, a cloud load balancer) in production:
+# phones need HTTPS to use the camera, and session cookies are sent only over HTTPS when COOKIE_SECURE=1.
+services:
+  medisave:
+    build: .
+    image: medisave:latest
+    restart: unless-stopped
+    ports:
+      - "${MEDISAVE_PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SEED_DEMO: ${SEED_DEMO:-0}
+    volumes:
+      - medisave-data:/data
+
+volumes:
+  medisave-data:

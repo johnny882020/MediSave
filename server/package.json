@@ -8,9 +8,12 @@
     "dev": "node --watch --disable-warning=ExperimentalWarning src/index.ts",
     "seed": "node --disable-warning=ExperimentalWarning src/seed.ts",
     "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "backup": "node --disable-warning=ExperimentalWarning src/backup.ts"
   },
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "dependencies": {
     "express": "^5.1.0",
     "fast-xml-parser": "^5.3.0"

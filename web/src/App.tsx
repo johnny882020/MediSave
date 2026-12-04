@@ -11,6 +11,7 @@ import Fill from './pages/Fill';
 import VerifyQueue from './pages/VerifyQueue';
 import Review from './pages/Review';
 import ScanLookup from './pages/ScanLookup';
+import Account, { ForcedChangePassword } from './pages/ChangePassword';
 
 const KitLabels = lazy(() => import('./pages/KitLabels'));
 // Compliance & admin screens load on first use to keep the mobile kit workflow fast.
@@ -57,6 +58,7 @@ export default function App() {
   const { user, loading } = useAuth();
   if (loading) return <Spinner />;
   if (!user) return <Login />;
+  if (user.must_change_password) return <ForcedChangePassword />;
   return <Shell />;
 }
 
@@ -84,6 +86,10 @@ function Shell() {
   ];
   const visible = nav.filter((n) => n.show !== false);
   const compliance = useCompliance();
+  const [demo, setDemo] = useState(false);
+  useEffect(() => {
+    fetch('/api/health').then((r) => r.json()).then((h) => setDemo(!!h.demo)).catch(() => {});
+  }, []);
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -102,20 +108,21 @@ function Shell() {
             </NavLink>
           ))}
         </nav>
-        <div className="foot">DSCSA · 21 CFR Part 11<br />Demo build</div>
+        <div className="foot">DSCSA · 21 CFR Part 11{demo && <><br />Demo data</>}</div>
       </aside>
       <div className="main">
         <header className="topbar">
           <div className="mobile-brand"><img src="/favicon.svg" alt="" /><span className="hide-narrow">Medi<b>Save</b></span></div>
           <select aria-label="Site" className="site-select" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value ? Number(e.target.value) : null)}>
+            {sites.length === 0 && <option value="">No sites yet</option>}
             {sites.length > 1 && <option value="">All my sites</option>}
             {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <div className="hide-mobile" style={{ flex: 1 }} />
-          <div className="who">
+          <NavLink to="/account" className="who" title="My account" style={{ color: 'inherit' }}>
             <div style={{ fontWeight: 650 }}>{user!.full_name}{user!.credentials ? `, ${user!.credentials}` : ''}</div>
             <div className="tiny muted">{ROLE_LABEL[user!.role]}</div>
-          </div>
+          </NavLink>
           <button className="btn ghost sm" onClick={() => logout()} title="Sign out"><Icon name="logout" /></button>
         </header>
         <main className="content">
@@ -130,6 +137,7 @@ function Shell() {
             <Route path="/verify" element={can('kits.verify') ? <VerifyQueue /> : <Navigate to="/" />} />
             <Route path="/verify/:id" element={can('kits.verify') ? <Review /> : <Navigate to="/" />} />
             <Route path="/more" element={<More />} />
+            <Route path="/account" element={<Account />} />
             <Route path="/receiving" element={can('inventory.receive') ? <Receiving /> : <Navigate to="/" />} />
             <Route path="/transactions/:id" element={<TransactionDetail />} />
             <Route path="/inventory" element={<Inventory />} />
@@ -180,7 +188,8 @@ function More() {
           </NavLink>
         ))}
       </div>
-      <button className="btn block" style={{ marginTop: 14 }} onClick={() => logout()}><Icon name="logout" /> Sign out</button>
+      <NavLink to="/account" className="btn block" style={{ marginTop: 14 }}>Change my password</NavLink>
+      <button className="btn block" style={{ marginTop: 10 }} onClick={() => logout()}><Icon name="logout" /> Sign out</button>
     </>
   );
 }

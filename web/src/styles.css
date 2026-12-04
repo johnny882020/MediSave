@@ -289,3 +289,5 @@ label.check input { width: auto; }
   .bar-row { grid-template-columns: 70px 1fr 64px; }
   .bar-row > :last-child { display: none; }
 }
+.login-wrap.single { grid-template-columns: 1fr; }
+.login-wrap.single .login-form .card { max-width: 440px; width: 100%; }

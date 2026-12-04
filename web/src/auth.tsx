@@ -60,6 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(me.user);
       setSites(me.sites);
       setIdle(me.idle_timeout_minutes);
+      // Until a forced password change is done, the server refuses everything else.
+      if (me.user.must_change_password) return;
       const meta = await api<{ permissions: Record<string, string[]> }>('/api/meta');
       setPerms(meta.permissions);
     } catch {

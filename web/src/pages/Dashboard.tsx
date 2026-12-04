@@ -34,11 +34,13 @@ export default function Dashboard() {
         actions={can('kits.fill') && <Link className="btn primary" to="/scan"><Icon name="scan" /> Scan</Link>}
       />
 
+      {d.kits.total === 0 && <GettingStarted />}
+
       <div className="grid kpis" style={{ marginBottom: 16 }}>
-        <div className={`card kpi ${d.kits.readiness_pct >= 90 ? 'ok' : d.kits.readiness_pct >= 70 ? 'alert-amber' : 'alert-red'}`}>
+        <div className={`card kpi ${!d.kits.total ? '' : d.kits.readiness_pct >= 90 ? 'ok' : d.kits.readiness_pct >= 70 ? 'alert-amber' : 'alert-red'}`}>
           <div className="label">Kit readiness</div>
-          <div className="value">{d.kits.readiness_pct}%</div>
-          <div className="meter" style={{ margin: '6px 0 4px' }}><span style={{ width: `${d.kits.readiness_pct}%` }} /></div>
+          <div className="value">{d.kits.total ? `${d.kits.readiness_pct}%` : '—'}</div>
+          <div className="meter" style={{ margin: '6px 0 4px' }}><span style={{ width: `${d.kits.total ? d.kits.readiness_pct : 0}%` }} /></div>
           <div className="sub">{d.kits.by_status.ready ?? 0} of {d.kits.total} kits ready</div>
         </div>
         <Kpi label="Kits needing action" value={attention} cls={attention ? 'alert-red' : 'ok'} sub="Recall, used, empty or expired" to="/kits?filter=attention" />
@@ -152,3 +154,34 @@ const Mini = ({ n, l, warn }: { n: number; l: string; warn?: boolean }) => (
     <div className="tiny muted">{l}</div>
   </div>
 );
+
+/** First steps on a new install, in the order the data depends on each other. */
+function GettingStarted() {
+  const { can, sites } = useAuth();
+  const admin = can('users.manage');
+  const { data: users } = useData<unknown[]>(admin ? '/api/users' : null, [admin]);
+  const { data: partners } = useData<{ authorized: number }[]>('/api/partners', []);
+  const { data: products } = useData<unknown[]>('/api/products', []);
+  const { data: templates } = useData<unknown[]>('/api/templates', []);
+  const steps: [boolean, string, string, string][] = [
+    [sites.length > 0, 'Add your sites', 'Name, address, GLN, state license and DEA number; choose pharmacist verification or tech-check.', '/admin'],
+    [(users?.length ?? 0) > 1, 'Add people', 'One account per person with the right role and sites. Never share accounts: signatures carry the person\'s name.', '/admin'],
+    [!!partners?.some((p) => p.authorized), 'Authorize trading partners', 'Record each supplier\'s license or FDA registration and sign. Receipts from others are blocked.', '/admin'],
+    [(products?.length ?? 0) > 0, 'Build the product catalog', 'Look up each drug by NDC in openFDA; add supplements by UPC.', '/admin'],
+    [(templates?.length ?? 0) > 0, 'Create kit templates and kits', 'Slots, allowed products and par levels; then create kits and print their labels.', '/admin'],
+    [false, 'Receive stock', 'Scan packages or upload the seller\'s EPCIS file, then fill kits by scanning item and slot.', '/receiving'],
+  ];
+  if (!can('sites.manage')) return <div className="alert blue" style={{ marginBottom: 16 }}><Icon name="kit" /><div>No kits have been set up yet. An administrator sets up sites, products and kit templates first.</div></div>;
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card-head"><h2>Getting started</h2><span className="small muted">A new MediSave install: set it up in this order</span></div>
+      <div className="card-body">
+        <ol className="check-list">
+          {steps.map(([done, title, text, to], i) => (
+            <li key={title}><span className={done ? 'ok' : 'no'} style={{ color: done ? undefined : 'var(--muted)' }}>{done ? '✓' : i + 1}</span><div><Link to={to}><b>{title}</b></Link><div className="tiny muted">{text}</div></div></li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
