@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth, useSiteQuery } from '../auth';
 import { post, ApiError } from '../api';
-import { useData, Spinner, PageHead, Icon, Tabs, Field, SitePicker, KV, StatusBadge, PACKAGE_STATUS, useToast, Empty, ExpiryBadge, fmtDate, fmtDateTime } from '../ui';
+import { useData, Spinner, PageHead, Icon, Tabs, Field, SitePicker, KV, StatusBadge, PACKAGE_STATUS, useToast, Empty, ExpiryBadge, fmtDate, fmtDateTime, activate } from '../ui';
 import { Scanner, beep, type InputMethod } from '../components/Scanner';
 
 interface Partner { id: number; name: string; partner_type: string; authorized: number; authorization_problem: string | null; gln: string | null }
@@ -124,15 +124,15 @@ function ManualReceive() {
           {msg && <div className="alert amber">{msg}</div>}
           <div className="row wrap">
             <span className="small muted">No barcode?</span>
-            <select value="" onChange={(e) => e.target.value && addManual(Number(e.target.value))} style={{ maxWidth: 360 }}>
+            <select aria-label="Add a product by name" value="" onChange={(e) => e.target.value && addManual(Number(e.target.value))} style={{ maxWidth: 360 }}>
               <option value="">Add a product by name…</option>
               {products.map((p) => <option key={p.id} value={p.id}>{p.name} {p.strength} ({p.category.toUpperCase()})</option>)}
             </select>
           </div>
           {lines.length > 0 && (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table className="t">
-                <thead><tr><th>Product</th><th>Serial</th><th>Lot</th><th>Expiry</th><th>Qty</th><th /></tr></thead>
+                <thead><tr><th>Product</th><th>Serial</th><th>Lot</th><th>Expiry</th><th>Qty</th><th><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   {lines.map((l) => (
                     <tr key={l.key}>
@@ -240,7 +240,7 @@ function EpcisReceive() {
           <div className="card-head">
             <h2>{fileName || 'Document'} · {preview.format.toUpperCase().replace('_', ' ')}</h2>
             {preview.shipments.length > 1 && (
-              <select value={idx} onChange={(e) => setIdx(Number(e.target.value))} style={{ width: 'auto' }}>
+              <select aria-label="Shipment" value={idx} onChange={(e) => setIdx(Number(e.target.value))} style={{ width: 'auto' }}>
                 {preview.shipments.map((x, i) => <option key={i} value={i}>Shipment {i + 1} · {x.items.length} items</option>)}
               </select>
             )}
@@ -255,7 +255,7 @@ function EpcisReceive() {
               ['Matched partner', s.matched_partner ? `${s.matched_partner.name}${s.matched_partner.problem ? ` (${s.matched_partner.problem})` : ''}` : 'No match: choose below'],
             ]} />
             {s.warnings.length > 0 && <div className="alert amber">{s.warnings.join(' · ')}</div>}
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table className="t">
                 <thead><tr><th>Product</th><th>GTIN</th><th>Serial</th><th>Lot</th><th>Expiry</th><th>Qty</th></tr></thead>
                 <tbody>
@@ -290,12 +290,12 @@ function TransactionList() {
   if (!data) return <Spinner />;
   if (!data.length) return <div className="card"><Empty>No transactions yet.</Empty></div>;
   return (
-    <div className="card table-wrap">
+    <div className="card table-wrap" tabIndex={0}>
       <table className="t">
         <thead><tr><th>#</th><th>Date</th><th>Type</th><th>Partner</th><th>PO / invoice</th><th>Units</th><th>TS</th><th>Source</th></tr></thead>
         <tbody>
           {data.map((t) => (
-            <tr key={t.id} className="click" onClick={() => nav(`/transactions/${t.id}`)}>
+            <tr key={t.id} className="click" {...activate(() => nav(`/transactions/${t.id}`))}>
               <td>{t.id}</td><td className="nowrap">{fmtDate(t.transaction_date)}</td><td><StatusBadge value={t.direction} map={DIRECTION} /></td>
               <td>{t.partner_name ?? '—'}</td><td className="small">{t.po_number ?? '—'} / {t.invoice_number ?? '—'}</td><td>{t.units}</td>
               <td>{t.ts_affirmed ? '✓' : '—'}</td><td className="tiny">{t.source.replace('_', ' ')}</td>
@@ -332,12 +332,12 @@ export function TransactionDetail() {
       </div>
       <div className="card">
         <div className="card-head"><h2>Packages ({t.packages.length})</h2><span className="tiny muted">Records kept 6 years (§582(d)(1)(A)(ii))</span></div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>Product</th><th>Serial</th><th>Lot</th><th>Expiry</th><th>Status</th><th>Where</th></tr></thead>
             <tbody>
               {t.packages.map((p: any) => (
-                <tr key={p.id} className="click" onClick={() => nav(`/packages/${p.id}`)}>
+                <tr key={p.id} className="click" {...activate(() => nav(`/packages/${p.id}`))}>
                   <td>{p.product_name} {p.strength}</td><td className="mono tiny">{p.serial ?? '—'}</td><td>{p.lot}</td><td><ExpiryBadge date={p.expiry} /></td>
                   <td><StatusBadge value={p.status} map={PACKAGE_STATUS} /></td><td className="small">{p.kit_code ? `${p.kit_code} / ${p.slot_code}` : p.storage_location ?? '—'}</td>
                 </tr>

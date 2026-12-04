@@ -34,7 +34,7 @@ function Expiry() {
         <a className="btn sm" href={csvHref(path)}>Download CSV</a>
       </div>
       {!data ? <Spinner /> : !data.length ? <Empty>Nothing expires in this window.</Empty> : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>Expiry</th><th>Days</th><th>Product</th><th>Lot / serial</th><th>Where</th><th>Status</th></tr></thead>
             <tbody>
@@ -85,7 +85,7 @@ function Productivity() {
           <div className="card">
             <div className="card-head"><h2>Kit fillers</h2></div>
             {!data.fillers.length ? <Empty>No fills submitted in this period.</Empty> : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="t">
                   <thead><tr><th>Person</th><th className="num">Kits filled</th><th className="num">Items placed</th><th className="num">Scans rejected</th><th className="num">Error rate</th><th className="num">Avg. minutes / kit</th></tr></thead>
                   <tbody>
@@ -100,7 +100,7 @@ function Productivity() {
           <div className="card">
             <div className="card-head"><h2>Pharmacist verification</h2><span className="small muted">{data.tech_check_verified} kit(s) verified by tech-check-tech</span></div>
             {!data.verifiers.length ? <Empty>No pharmacist reviews in this period.</Empty> : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="t">
                   <thead><tr><th>Pharmacist</th><th className="num">Kits reviewed</th><th className="num">Approved</th><th className="num">Rejected</th><th className="num">Avg. minutes / review</th><th className="num">Avg. turnaround (h)</th></tr></thead>
                   <tbody>
@@ -128,7 +128,7 @@ function Verifications() {
     <div className="card">
       <div className="card-head"><DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} /><a className="btn sm" href={csvHref(path)}>Download CSV</a></div>
       {!data ? <Spinner /> : !data.length ? <Empty>No verifications in this period.</Empty> : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>Kit</th><th>Result</th><th>Filled by</th><th>Seal</th><th>Signed by</th><th>Record fingerprint</th></tr></thead>
             <tbody>

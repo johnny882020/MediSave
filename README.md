@@ -11,6 +11,7 @@ Electronic inventory for emergency medication kits, drugs and dietary supplement
 |---|---|
 | [User guide](docs/user-guide.md) | Daily tasks by role: technician, pharmacist, administrator, auditor |
 | [Compliance mapping](docs/compliance-mapping.md) | Each DSCSA and Part 11 requirement, where it is implemented, and the test that proves it |
+| [Human factors](docs/human-factors.md) | Users, critical tasks, use-related risk analysis and usability measures (FDA human factors guidance), and the validation test plan |
 | [Design](docs/DESIGN.md) | Architecture, roles and decisions |
 | Deliverables [2](docs/deliverable-2-api-demo.md) · [3](docs/deliverable-3-mobile-ui.md) · [4](docs/deliverable-4-compliance-ui.md) · [5](docs/deliverable-5-packaging.md) | What was built at each stage, with screenshots |
 

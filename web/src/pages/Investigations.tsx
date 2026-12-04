@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth, useSiteQuery } from '../auth';
 import { post, ApiError } from '../api';
-import { useData, Spinner, PageHead, Icon, Field, KV, SignatureDialog, useToast, Empty, StatusBadge, fmtDate, fmtDateTime } from '../ui';
+import { useData, Spinner, PageHead, Icon, Field, KV, SignatureDialog, useToast, Empty, StatusBadge, fmtDate, fmtDateTime, activate, Missing } from '../ui';
 
 const STATUS: Record<string, [string, string]> = { suspect: ['Suspect: quarantined', 'amber'], illegitimate: ['Illegitimate', 'red'], cleared: ['Cleared', 'green'], closed: ['Closed', ''] };
 const SOURCE: Record<string, string> = { verification_failure: 'Verification failed', manual: 'Staff observation', trading_partner_notice: 'Trading partner notice', fda_notice: 'FDA notice' };
@@ -18,12 +18,12 @@ export default function Investigations() {
     <>
       <PageHead title="Suspect & illegitimate product" sub="DSCSA §582(d)(4): quarantine, investigate, and notify FDA and trading partners within 24 hours of an illegitimate-product determination." actions={<Link className="btn" to="/verify-product"><Icon name="shield" /> Verify a product</Link>} />
       {!data ? <Spinner /> : !data.length ? <div className="card"><Empty>No investigations.</Empty></div> : (
-        <div className="card table-wrap">
+        <div className="card table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>#</th><th>Product</th><th>Identifiers</th><th>Why</th><th>Status</th><th>Opened</th></tr></thead>
             <tbody>
               {data.map((i) => (
-                <tr key={i.id} className="click" onClick={() => nav(`/investigations/${i.id}`)}>
+                <tr key={i.id} className="click" {...activate(() => nav(`/investigations/${i.id}`))}>
                   <td>{i.id}</td>
                   <td>{i.product_name ?? <span className="muted">Unknown product</span>}<div className="tiny muted">Qty {i.quantity}</div></td>
                   <td className="tiny mono">{i.gtin ?? '—'}<br />SN {i.serial ?? '—'} · lot {i.lot ?? '—'}</td>
@@ -100,7 +100,7 @@ export function InvestigationDetail() {
             <div className="card-body stack">
               <Step done={!!i.fda_notified_at} title="Notify FDA (Form 3911)" when={i.fda_notified_at}>
                 <div className="row wrap">
-                  <input placeholder="FDA incident number" value={u.fda_incident_number} onChange={(e) => setU({ ...u, fda_incident_number: e.target.value })} style={{ maxWidth: 200 }} />
+                  <input aria-label="FDA incident number" placeholder="FDA incident number" value={u.fda_incident_number} onChange={(e) => setU({ ...u, fda_incident_number: e.target.value })} style={{ maxWidth: 200 }} />
                   <button className="btn sm primary" onClick={() => update({ fda_notified: true, fda_incident_number: u.fda_incident_number || undefined })}>Mark FDA notified</button>
                   <a className="btn sm" href="https://www.accessdata.fda.gov/scripts/cder/email/drugnotification/" target="_blank" rel="noreferrer">Open FDA portal</a>
                 </div>
@@ -110,11 +110,11 @@ export function InvestigationDetail() {
               </Step>
               <Step done={!!i.disposition} title="Disposition (quarantine, destroy or return)" when={i.disposition}>
                 <div className="row wrap">
-                  <input placeholder="e.g. Returned to manufacturer RA-5512" value={u.disposition} onChange={(e) => setU({ ...u, disposition: e.target.value })} style={{ maxWidth: 300 }} />
+                  <input aria-label="e.g. Returned to manufacturer RA-5512" placeholder="e.g. Returned to manufacturer RA-5512" value={u.disposition} onChange={(e) => setU({ ...u, disposition: e.target.value })} style={{ maxWidth: 300 }} />
                   <button className="btn sm primary" disabled={!u.disposition} onClick={() => update({ disposition: u.disposition })}>Save</button>
                 </div>
               </Step>
-              {i.status === 'illegitimate' && <button className="btn" disabled={!i.fda_notified_at || !i.partners_notified_at || !i.disposition} onClick={() => update({ close: true })}>Close investigation</button>}
+              {i.status === 'illegitimate' && <><Missing items={[[!i.fda_notified_at, 'FDA notification date'], [!i.partners_notified_at, 'trading partners notification date'], [!i.disposition, 'disposition']]} /><button className="btn" disabled={!i.fda_notified_at || !i.partners_notified_at || !i.disposition} onClick={() => update({ close: true })}>Close investigation</button></>}
               {i.fda_incident_number && <div className="small">FDA incident number: <b>{i.fda_incident_number}</b></div>}
             </div>
           </div>

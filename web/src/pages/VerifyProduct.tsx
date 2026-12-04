@@ -86,7 +86,7 @@ export default function VerifyProduct() {
         </div>
         <div className="card">
           <div className="card-head"><h2>Recent verifications</h2></div>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="t">
               <tbody>
                 {(history ?? []).slice(0, 15).map((v) => (

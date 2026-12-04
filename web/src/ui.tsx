@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import type React from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { api } from './api';
 import { useAuth } from './auth';
 
@@ -89,20 +90,21 @@ export function PageHead({ title, sub, actions }: { title: ReactNode; sub?: Reac
   );
 }
 
-export function Modal({ title, onClose, children, footer, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, footer, wide, alert }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; alert?: boolean }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
+  const id = useId();
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true">
+      <div className={`modal ${wide ? 'wide' : ''}`} role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={id} aria-describedby={alert ? `${id}-body` : undefined}>
         <div className="modal-head">
-          <h2>{title}</h2>
+          <h2 id={id}>{title}</h2>
           <button className="btn ghost sm" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
         </div>
-        <div className="modal-body">{children}</div>
+        <div className="modal-body" id={`${id}-body`}>{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
     </div>
@@ -193,6 +195,7 @@ export function SignatureDialog({ title, meaning, children, confirmLabel = 'Sign
       onClose={onClose}
       footer={
         <>
+          <Missing items={[[!password, 'your password']]} />
           <button className="btn" onClick={onClose}>Cancel</button>
           <button className={`btn ${danger ? 'danger' : 'success'}`} disabled={!password || busy} onClick={submit}>
             <Icon name="sign" /> {busy ? 'Signing…' : confirmLabel}
@@ -217,6 +220,25 @@ export function SignatureDialog({ title, meaning, children, confirmLabel = 'Sign
 }
 
 // ------------------------------------------------------------------ tabs & misc --------------
+/**
+ * Props that make a clickable row or card usable from the keyboard as well (Tab to it,
+ * Enter or Space to open), not only with a mouse or a finger.
+ */
+export function activate(fn: () => void, role: 'link' | 'button' = 'link') {
+  return {
+    role,
+    tabIndex: 0,
+    onClick: fn,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.target !== e.currentTarget) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fn();
+      }
+    },
+  };
+}
+
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, ReactNode][]; value: T; onChange: (v: T) => void }) {
   return (
     <div className="tabs" role="tablist">
@@ -251,8 +273,24 @@ export function SitePicker({ value, onChange }: { value: number | null; onChange
   );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return <label className="field">{label}{children}{hint && <span className="hint">{hint}</span>}</label>;
+export function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: ReactNode }) {
+  return (
+    <label className="field">
+      <span>{label}{required && <span className="req" title="Required"> *<span className="sr-only"> (required)</span></span>}</span>
+      {children}
+      {hint && <span className="hint">{hint}</span>}
+    </label>
+  );
+}
+
+/**
+ * Names the required entries that are still blank, next to the button they block
+ * (FDA HFE guidance, Table B.1: alert the user when required fields are left blank).
+ */
+export function Missing({ items }: { items: [boolean, string][] }) {
+  const left = items.filter(([blank]) => blank).map(([, label]) => label);
+  if (!left.length) return null;
+  return <span className="missing" role="status">Still needed: {left.join(', ')}</span>;
 }
 
 export function KV({ rows }: { rows: [string, ReactNode][] }) {

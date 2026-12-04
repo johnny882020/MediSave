@@ -10,6 +10,11 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    // Say what is missing rather than silently disabling the button (FDA HFE guidance, Table B.1).
+    if (!username.trim() || !password) {
+      setErr(!username.trim() ? 'Enter your username.' : 'Enter your password.');
+      return;
+    }
     setBusy(true);
     setErr(null);
     try {
@@ -21,11 +26,11 @@ export default function Login() {
   };
 
   return (
-    <div className="login-wrap">
-      <div className="login-art">
+    <main className="login-wrap">
+      <section className="login-art" aria-label="About MediSave">
         <div className="brand" style={{ padding: 0 }}><img src="/favicon.svg" alt="" /><span>Medi<b>Save</b></span></div>
         <div>
-          <h1>Emergency kits that are always complete, in date and traceable.</h1>
+          <p className="tagline">Emergency kits that are always complete, in date and traceable.</p>
           <ul>
             <li>Scan the drug and the kit slot with a phone camera</li>
             <li>Pharmacist verifies remotely with an electronic signature</li>
@@ -34,9 +39,10 @@ export default function Login() {
           </ul>
         </div>
         <div className="tiny" style={{ opacity: 0.7 }}>For surgery centers and outpatient clinics</div>
-      </div>
+      </section>
       <div className="login-form">
         <form
+          noValidate
           className="card stack"
           onSubmit={(e) => {
             e.preventDefault();
@@ -44,16 +50,16 @@ export default function Login() {
           }}
         >
           <div>
-            <h2>Sign in</h2>
+            <h1>Sign in</h1>
             <p className="muted small" style={{ margin: '4px 0 0' }}>Use your own account. Signatures and audit entries are recorded under your name.</p>
           </div>
-          {notice && <div className="alert amber">{notice}</div>}
-          <label className="field">Username<input autoFocus autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} /></label>
-          <label className="field">Password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-          {err && <div className="err">{err}</div>}
-          <button className="btn primary lg block" disabled={busy || !username || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          {notice && <div className="alert amber" role="status">{notice}</div>}
+          <label className="field">Username<input autoFocus required autoComplete="username" aria-invalid={!!err && !username.trim()} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+          <label className="field">Password<input type="password" required autoComplete="current-password" aria-invalid={!!err && !!username.trim() && !password} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          {err && <div className="err" role="alert">{err}</div>}
+          <button type="submit" className="btn primary lg block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

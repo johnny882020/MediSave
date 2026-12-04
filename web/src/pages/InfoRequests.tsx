@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth, useSiteQuery } from '../auth';
 import { post, ApiError } from '../api';
-import { useData, Spinner, PageHead, Icon, Field, KV, Modal, SignatureDialog, SitePicker, useToast, Empty, StatusBadge, fmtDate, fmtDateTime } from '../ui';
+import { useData, Spinner, PageHead, Icon, Field, KV, Modal, SignatureDialog, SitePicker, useToast, Empty, StatusBadge, fmtDate, fmtDateTime, activate, Missing } from '../ui';
 
 const REQUESTER: Record<string, string> = { fda: 'FDA', state: 'State official', trading_partner: 'Trading partner' };
 const REASON: Record<string, string> = { recall: 'Recall', suspect_product: 'Suspect product investigation', illegitimate_product: 'Illegitimate product investigation', other: 'Other' };
@@ -23,12 +23,12 @@ export default function InfoRequests() {
         actions={can('requests.manage') && <button className="btn primary" onClick={() => setCreating(true)}>+ Log a request</button>}
       />
       {!data ? <Spinner /> : !data.length ? <div className="card"><Empty>No requests.</Empty></div> : (
-        <div className="card table-wrap">
+        <div className="card table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>#</th><th>From</th><th>Reason</th><th>Identifiers</th><th>Due</th><th>Status</th></tr></thead>
             <tbody>
               {data.map((r) => (
-                <tr key={r.id} className="click" onClick={() => nav(`/requests/${r.id}`)}>
+                <tr key={r.id} className="click" {...activate(() => nav(`/requests/${r.id}`))}>
                   <td>{r.id}</td>
                   <td>{r.requester_name}<div className="tiny muted">{REQUESTER[r.requester_type]}</div></td>
                   <td className="small">{REASON[r.reason]}</td>
@@ -61,11 +61,11 @@ function NewRequest({ onClose, onDone }: { onClose: () => void; onDone: (id: num
     }
   };
   return (
-    <Modal wide title="Log an information request" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!f.requester_name || !site} onClick={save}>Save</button></>}>
+    <Modal wide title="Log an information request" onClose={onClose} footer={<><Missing items={[[!site, 'site'], [!f.requester_name, 'name / agency']]} /><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!f.requester_name || !site} onClick={save}>Save</button></>}>
       <div className="form-grid">
         {!siteId && <SitePicker value={site} onChange={setSite} />}
         <Field label="Requested by"><select value={f.requester_type} onChange={set('requester_type')}>{Object.entries(REQUESTER).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-        <Field label="Name / agency"><input value={f.requester_name} onChange={set('requester_name')} placeholder="Ohio Board of Pharmacy" /></Field>
+        <Field label="Name / agency" required><input value={f.requester_name} onChange={set('requester_name')} placeholder="Ohio Board of Pharmacy" /></Field>
         <Field label="Contact"><input value={f.requester_contact} onChange={set('requester_contact')} /></Field>
         <Field label="Reason"><select value={f.reason} onChange={set('reason')}>{Object.entries(REASON).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
       </div>
@@ -126,7 +126,7 @@ export function InfoRequestDetail() {
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="card-head"><h2>Transaction information & statements ({b.transactions.length})</h2>{r.lot && <span className="small muted">Requested lot in bold</span>}</div>
         {!b.transactions.length ? <Empty>No matching transactions at this site.</Empty> : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="t">
               <thead><tr><th>Date</th><th>Seller</th><th>PO / invoice</th><th>Products</th><th>TS</th></tr></thead>
               <tbody>
@@ -146,7 +146,7 @@ export function InfoRequestDetail() {
       </div>
       <div className="card">
         <div className="card-head"><h2>Custody of each unit ({b.custody.length})</h2></div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>Unit</th><th>Current status</th><th>Handling events</th></tr></thead>
             <tbody>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { useSiteQuery } from '../auth';
-import { useData, Spinner, PageHead, Tabs, Field, Icon, Empty, csvHref, fmtDateTime } from '../ui';
+import { useData, Spinner, PageHead, Tabs, Field, Icon, Empty, csvHref, fmtDateTime, activate } from '../ui';
 
 type Tab = 'log' | 'scans' | 'signatures';
 interface Entry { id: number; ts: string; username: string; action: string; entity_type: string | null; entity_id: string | null; site_id: number | null; details: Record<string, unknown>; ip: string | null; hash: string; prev_hash: string }
@@ -73,12 +73,12 @@ function Log() {
       </div>
       {!data ? <Spinner /> : !data.rows.length ? <Empty>No entries match.</Empty> : (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="t">
               <thead><tr><th>#</th><th>When</th><th>User</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
               <tbody>
                 {data.rows.map((r) => (
-                  <tr key={r.id} className="click" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                  <tr key={r.id} className="click" {...activate(() => setOpen(open === r.id ? null : r.id), 'button')} aria-expanded={open === r.id}>
                     <td className="tiny muted">{r.id}</td>
                     <td className="nowrap small">{fmtDateTime(r.ts)}</td>
                     <td className="small">{r.username}</td>
@@ -148,7 +148,7 @@ function ScanLog() {
         <a className="btn sm" href={csvHref(path)}>Download CSV</a>
       </div>
       {!data ? <Spinner /> : !data.length ? <Empty>No scans recorded yet.</Empty> : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>When</th><th>User</th><th>Screen</th><th>Scanned</th><th>Identified as</th><th>Result</th></tr></thead>
             <tbody>
@@ -185,7 +185,7 @@ function Signatures() {
   const { data } = useData<Sig[]>('/api/signatures', []);
   if (!data) return <Spinner />;
   return (
-    <div className="card table-wrap">
+    <div className="card table-wrap" tabIndex={0}>
       <table className="t">
         <thead><tr><th>Signed</th><th>Signer</th><th>Meaning</th><th>Record</th><th>Fingerprints</th></tr></thead>
         <tbody>

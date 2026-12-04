@@ -47,18 +47,18 @@ function Form({ onDone }: { onDone: () => void }) {
 export function ForcedChangePassword() {
   const { user, refresh, logout } = useAuth();
   return (
-    <div className="login-wrap single">
+    <main className="login-wrap single">
       <div className="login-form">
         <div className="card stack">
           <div>
-            <h2>Choose a new password</h2>
+            <h1>Choose a new password</h1>
             <p className="muted small" style={{ margin: '4px 0 0' }}>Hello {user!.full_name}. Your password was set by an administrator. Choose a private password before you continue: only you should know it, because it signs records in your name.</p>
           </div>
           <Form onDone={() => void refresh()} />
           <button className="btn ghost sm" onClick={() => logout()}>Sign out</button>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

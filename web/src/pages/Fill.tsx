@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { api, post, ApiError } from '../api';
-import { useData, Spinner, PageHead, Icon, Modal, SignatureDialog, useToast, ExpiryBadge, fmtDate, fmtDateTime } from '../ui';
+import { useData, Spinner, PageHead, Icon, Modal, SignatureDialog, useToast, ExpiryBadge, fmtDate, fmtDateTime, Missing, Field } from '../ui';
 import { Scanner, beep, type ScannerHandle, type InputMethod } from '../components/Scanner';
 import { SlotGrid, type Kit, type Item, type Slot } from './KitDetail';
 
@@ -182,8 +182,9 @@ export default function Fill() {
               )}
               {needLot && (
                 <div className="form-grid">
-                  <label className="field">Lot<input value={lot} onChange={(e) => setLot(e.target.value.toUpperCase())} autoFocus /></label>
-                  <label className="field">Expiry<input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></label>
+                  <Field label="Lot (as printed on the package)" required><input value={lot} onChange={(e) => setLot(e.target.value.toUpperCase())} autoFocus /></Field>
+                  <Field label="Expiry date" required hint={expiry ? `Expires ${fmtDate(expiry)}` : 'Use the date printed on the package'}><input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field>
+                  <Missing items={[[!lot, 'lot'], [!expiry, 'expiry date']]} />
                   <button className="btn primary" disabled={!lot || !expiry || busy} onClick={() => place(needLot.slot, lot, expiry)} style={{ alignSelf: 'end' }}>Place item</button>
                 </div>
               )}
@@ -206,7 +207,7 @@ export default function Fill() {
             {fill.scans.length === 0 ? (
               <div className="card-body muted small">Nothing scanned yet.</div>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="t">
                   <tbody>
                     {[...fill.scans].reverse().slice(0, 12).map((s) => (
@@ -292,7 +293,7 @@ function RemoveDialog({ item, slot, onClose, onRemove }: { item: Item; slot: Slo
     <Modal
       title={`Remove from ${slot.slot_code}`}
       onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn danger" disabled={!reason} onClick={() => onRemove(reason).catch((e) => setErr(e.message))}>Remove</button></>}
+      footer={<><Missing items={[[!reason, 'a reason']]} /><button className="btn" onClick={onClose}>Cancel</button><button className="btn danger" disabled={!reason} onClick={() => onRemove(reason).catch((e) => setErr(e.message))}>Remove</button></>}
     >
       <div className="small">{item.product_name} {item.strength} · lot <b>{item.lot}</b> · <ExpiryBadge date={item.expiry} /></div>
       <div className="stack" style={{ gap: 6 }}>

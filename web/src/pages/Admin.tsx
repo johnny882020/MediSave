@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { api, post, ApiError } from '../api';
-import { useData, Spinner, PageHead, Tabs, Field, Modal, SignatureDialog, useToast, Empty, Icon, fmtDate } from '../ui';
+import { useData, Spinner, PageHead, Tabs, Field, Modal, SignatureDialog, useToast, Empty, Icon, fmtDate, activate, Missing } from '../ui';
 
 type Tab = 'users' | 'sites' | 'products' | 'partners' | 'templates';
 type Row = Record<string, any>;
@@ -89,9 +89,9 @@ function Users() {
   return (
     <div className="card">
       <div className="card-head"><h2>Users ({data.length})</h2><button className="btn sm primary" onClick={() => setEdit({ role: 'technician', site_ids: sites.map((s) => s.id) })}>+ Add user</button></div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="t">
-          <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Sites</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Sites</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {data.map((u) => (
               <tr key={u.id}>
@@ -153,9 +153,9 @@ function Sites() {
   return (
     <div className="card">
       <div className="card-head"><h2>Sites ({data.length})</h2><button className="btn sm primary" onClick={() => setEdit({ require_pharmacist_verification: 1, min_days_to_expiry: 30 })}>+ Add site</button></div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="t">
-          <thead><tr><th>Site</th><th>GLN</th><th>License / DEA</th><th>Kit verification</th><th>Min. days to expiry</th><th /></tr></thead>
+          <thead><tr><th>Site</th><th>GLN</th><th>License / DEA</th><th>Kit verification</th><th>Min. days to expiry</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {data.map((s) => (
               <tr key={s.id}>
@@ -227,17 +227,17 @@ function Products() {
   return (
     <div className="card">
       <div className="card-head">
-        <input placeholder="Search name, NDC, GTIN…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 280 }} />
+        <input aria-label="Search name, NDC, GTIN" placeholder="Search name, NDC, GTIN…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 280 }} />
         <div className="row wrap">
-          <input placeholder="NDC to look up" value={ndc} onChange={(e) => setNdc(e.target.value)} style={{ width: 150 }} />
+          <input aria-label="NDC to look up" placeholder="NDC to look up" value={ndc} onChange={(e) => setNdc(e.target.value)} style={{ width: 150 }} />
           <button className="btn sm" disabled={!ndc} onClick={lookup}>Look up in openFDA</button>
           <button className="btn sm primary" onClick={() => setEdit({ category: 'rx', storage: 'room' })}>+ Add product</button>
         </div>
       </div>
       {!data ? <Spinner /> : !data.length ? <Empty>No products.</Empty> : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="t">
-            <thead><tr><th>Product</th><th>Category</th><th>NDC / GTIN</th><th>Manufacturer</th><th>Storage</th><th /></tr></thead>
+            <thead><tr><th>Product</th><th>Category</th><th>NDC / GTIN</th><th>Manufacturer</th><th>Storage</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {data.map((p) => (
                 <tr key={p.id} style={{ opacity: p.active ? 1 : 0.5 }}>
@@ -286,9 +286,9 @@ function Partners() {
     <div className="card">
       <div className="card-head"><h2>Trading partners ({data.length})</h2><button className="btn sm primary" onClick={() => setEdit({ partner_type: 'wholesale_distributor' })}>+ Add partner</button></div>
       <div className="card-body small muted" style={{ paddingBottom: 0 }}>DSCSA §582(d)(3): you may only buy from authorized trading partners. Verify the license (or FDA registration for manufacturers) and sign. Receipts from unauthorized partners are blocked.</div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="t">
-          <thead><tr><th>Partner</th><th>Type</th><th>License / registration</th><th>GLN</th><th>Authorization</th><th /></tr></thead>
+          <thead><tr><th>Partner</th><th>Type</th><th>License / registration</th><th>GLN</th><th>Authorization</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {data.map((p) => (
               <tr key={p.id}>
@@ -359,12 +359,12 @@ function Templates() {
     <div className="stack">
       <div className="card">
         <div className="card-head"><h2>Kit templates ({data.length})</h2><button className="btn sm primary" onClick={() => setCreating(true)}>+ New template</button></div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>Template</th><th>Type</th><th className="num">Slots</th><th className="num">Kits in use</th></tr></thead>
             <tbody>
               {data.map((t) => (
-                <tr key={t.id} className="click" onClick={() => setOpen(open === t.id ? null : t.id)}>
+                <tr key={t.id} className="click" {...activate(() => setOpen(open === t.id ? null : t.id), 'button')} aria-expanded={open === t.id}>
                   <td>{t.name}<div className="tiny muted">{t.description}</div></td>
                   <td className="small">{t.kit_type}</td>
                   <td className="num">{t.slot_count}</td>
@@ -388,7 +388,7 @@ function TemplateView({ id }: { id: number }) {
   return (
     <div className="card">
       <div className="card-head"><h2>{t.name}</h2></div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0}>
         <table className="t">
           <thead><tr><th>Slot</th><th>Label</th><th>Allowed products</th><th className="num">Par</th><th>Critical</th><th>Slot barcode</th></tr></thead>
           <tbody>
@@ -426,9 +426,9 @@ function NewTemplate({ onClose, onDone }: { onClose: () => void; onDone: () => v
     }
   };
   return (
-    <Modal wide title="New kit template" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!f.name || !slots.length || slots.some((s) => !s.label || !s.allowed_product_ids.length)} onClick={save}>Create</button></>}>
+    <Modal wide title="New kit template" onClose={onClose} footer={<><Missing items={[[!f.name, 'template name'], [!slots.length, 'at least one slot'], [slots.some((s) => !s.label), 'a label for every slot'], [slots.some((s) => !s.allowed_product_ids.length), 'allowed products for every slot']]} /><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!f.name || !slots.length || slots.some((s) => !s.label || !s.allowed_product_ids.length)} onClick={save}>Create</button></>}>
       <div className="form-grid">
-        <Field label="Name"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Rapid Sequence Intubation Kit" /></Field>
+        <Field label="Name" required><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Rapid Sequence Intubation Kit" /></Field>
         <Field label="Kit type"><input value={f.kit_type} onChange={(e) => setF({ ...f, kit_type: e.target.value })} placeholder="e.g. RSI" /></Field>
         <Field label="Description"><input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
       </div>

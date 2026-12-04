@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth, useSiteQuery } from '../auth';
 import { post, ApiError } from '../api';
-import { useData, Spinner, PageHead, Icon, Tabs, Field, KV, Modal, SignatureDialog, useToast, Empty, ExpiryBadge, StatusBadge, PACKAGE_STATUS, fmtDate, ago } from '../ui';
+import { useData, Spinner, PageHead, Icon, Tabs, Field, KV, Modal, SignatureDialog, useToast, Empty, ExpiryBadge, StatusBadge, PACKAGE_STATUS, fmtDate, ago, activate, Missing } from '../ui';
 
 interface Match { id: number; recall_id: number; recall_number: string; classification: string | null; reason: string; product_type: string; status: string; match_basis: string; product_name: string; lot: string; serial: string | null; expiry: string; kit_id: number | null; kit_code: string | null; kit_location: string | null; slot_code: string | null; created_at: string }
 interface Recall { id: number; source: string; recall_number: string; product_type: string; classification: string | null; status: string; recalling_firm: string | null; product_description: string; reason: string | null; report_date: string | null; matches: number; open_matches: number }
@@ -60,9 +60,9 @@ function Matches() {
   if (!data.length) return <div className="card"><Empty>No recalled units in your stock or kits.</Empty></div>;
   return (
     <>
-      <div className="card table-wrap">
+      <div className="card table-wrap" tabIndex={0}>
         <table className="t">
-          <thead><tr><th>Recall</th><th>Unit</th><th>Where</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Recall</th><th>Unit</th><th>Where</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {data.map((m) => (
               <tr key={m.id}>
@@ -113,19 +113,19 @@ function RecallList() {
   return (
     <>
       <div className="row wrap" style={{ marginBottom: 12 }}>
-        <input placeholder="Search recall number, product or firm…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} />
+        <input aria-label="Search recall number, product or firm" placeholder="Search recall number, product or firm…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} />
         <select value={scope} onChange={(e) => setScope(e.target.value as 'mine' | 'all')} style={{ width: 'auto' }}>
           <option value="mine">Affecting my sites + manual</option>
           <option value="all">All synced recalls</option>
         </select>
       </div>
       {!data ? <Spinner /> : !data.length ? <div className="card"><Empty>No recalls. Use “Sync with openFDA” to download FDA enforcement reports.</Empty></div> : (
-        <div className="card table-wrap">
+        <div className="card table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>Recall</th><th>Product</th><th>Firm</th><th>Reported</th><th>Your units</th></tr></thead>
             <tbody>
               {data.map((r) => (
-                <tr key={r.id} className="click" onClick={() => nav(`/recalls/${r.id}`)}>
+                <tr key={r.id} className="click" {...activate(() => nav(`/recalls/${r.id}`))}>
                   <td className="nowrap"><b>{r.recall_number}</b><div className="row" style={{ gap: 4, marginTop: 2 }}>{r.classification && <StatusBadge value={r.classification} map={CLASS} />}<span className="badge">{r.product_type === 'supplement' ? 'Supplement' : 'Drug'}</span></div></td>
                   <td className="small" style={{ maxWidth: 420 }}>{r.product_description.slice(0, 160)}{r.product_description.length > 160 ? '…' : ''}<div className="tiny muted">{(r.reason ?? '').slice(0, 120)}</div></td>
                   <td className="small">{r.recalling_firm ?? '—'}<div className="tiny muted">{r.source === 'manual' ? 'Entered manually' : 'openFDA'}</div></td>
@@ -154,7 +154,7 @@ function NewRecall({ onClose, onDone }: { onClose: () => void; onDone: (matches:
   };
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
-    <Modal wide title="Enter a recall" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!f.product_description} onClick={save}>Save & match stock</button></>}>
+    <Modal wide title="Enter a recall" onClose={onClose} footer={<><Missing items={[[!f.product_description, 'product description']]} /><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!f.product_description} onClick={save}>Save & match stock</button></>}>
       <p className="small muted" style={{ margin: 0 }}>For recall notices from a wholesaler, manufacturer letter or state board that are not (yet) in openFDA.</p>
       <div className="form-grid">
         <Field label="Recall / notice number"><input value={f.recall_number} onChange={set('recall_number')} /></Field>
@@ -162,7 +162,7 @@ function NewRecall({ onClose, onDone }: { onClose: () => void; onDone: (matches:
         <Field label="Classification"><select value={f.classification} onChange={set('classification')}><option>Class I</option><option>Class II</option><option>Class III</option><option value="">Not classified</option></select></Field>
         <Field label="Recalling firm"><input value={f.recalling_firm} onChange={set('recalling_firm')} /></Field>
       </div>
-      <Field label="Product description"><input value={f.product_description} onChange={set('product_description')} /></Field>
+      <Field label="Product description" required><input value={f.product_description} onChange={set('product_description')} /></Field>
       <Field label="Reason"><input value={f.reason} onChange={set('reason')} /></Field>
       <div className="form-grid">
         <Field label="NDCs" hint="Comma or space separated"><input value={f.ndcs} onChange={set('ndcs')} placeholder="0999-1104-03" /></Field>
@@ -194,7 +194,7 @@ export function RecallDetail() {
       <div className="card">
         <div className="card-head"><h2>Units in your sites ({r.matches.length})</h2></div>
         {!r.matches.length ? <Empty>None of your units match this recall.</Empty> : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="t">
               <thead><tr><th>Unit</th><th>Where</th><th>Unit status</th><th>Match</th><th>Resolution</th></tr></thead>
               <tbody>

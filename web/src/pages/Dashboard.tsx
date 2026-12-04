@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth, useSiteQuery } from '../auth';
-import { useData, Spinner, PageHead, KitStatus, ExpiryBadge, Empty, Icon, fmtDate, ago } from '../ui';
+import { useData, Spinner, PageHead, KitStatus, ExpiryBadge, Empty, Icon, fmtDate, ago, activate } from '../ui';
 
 interface Dash {
   kits: { total: number; by_status: Record<string, number>; expired: number; expiring_30: number; readiness_pct: number };
@@ -57,7 +57,7 @@ export default function Dashboard() {
             <Empty>All kits are ready and in date.</Empty>
           ) : (
             d.top_risks.map((k) => (
-              <div key={k.id} className="risk-row" style={{ cursor: 'pointer' }} onClick={() => nav(`/kits/${k.id}`)}>
+              <div key={k.id} className="risk-row" style={{ cursor: 'pointer' }} {...activate(() => nav(`/kits/${k.id}`))}>
                 <div>
                   <div style={{ fontWeight: 750, color: 'var(--navy)' }}>{k.code}</div>
                   <KitStatus status={k.status} expired={k.expiry_band === 'expired'} />
@@ -108,12 +108,12 @@ export default function Dashboard() {
         {d.suggestions.length === 0 ? (
           <Empty>No kit items expire in the next 45 days.</Empty>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="t">
               <thead><tr><th>Kit / slot</th><th>Item</th><th>Expires</th><th>Suggested action</th></tr></thead>
               <tbody>
                 {d.suggestions.map((s) => (
-                  <tr key={`${s.kit_id}-${s.slot_code}-${s.lot}`} className="click" onClick={() => nav(`/kits/${s.kit_id}`)}>
+                  <tr key={`${s.kit_id}-${s.slot_code}-${s.lot}`} className="click" {...activate(() => nav(`/kits/${s.kit_id}`))}>
                     <td className="nowrap"><b>{s.kit_code}</b> / {s.slot_code}</td>
                     <td>{s.product}<div className="tiny muted">Lot {s.lot}</div></td>
                     <td className="nowrap"><ExpiryBadge date={s.expiry} /><div className="tiny muted">{fmtDate(s.expiry)}</div></td>

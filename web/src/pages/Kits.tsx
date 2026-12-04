@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth, useSiteQuery } from '../auth';
 import { post, ApiError } from '../api';
-import { useData, Spinner, PageHead, KitStatus, ExpiryBadge, Empty, Modal, Icon, useToast, fmtDate } from '../ui';
+import { useData, Spinner, PageHead, KitStatus, ExpiryBadge, Empty, Modal, Icon, useToast, fmtDate, activate, Missing, Field } from '../ui';
 
 export interface KitRow {
   id: number; code: string; status: string; template_name: string; kit_type: string | null; site_name: string; location: string | null;
@@ -48,7 +48,7 @@ export default function Kits() {
         actions={can('kits.manage') && <button className="btn primary" onClick={() => setCreating(true)}>+ New kit</button>}
       />
       <div className="row wrap" style={{ marginBottom: 14 }}>
-        <input placeholder="Search kit code, location or type…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} />
+        <input aria-label="Search kit code, location or type" placeholder="Search kit code, location or type…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} />
         <div className="row wrap" style={{ gap: 6 }}>
           {FILTERS.map(([v, l]) => (
             <button key={v} className={`btn sm ${filter === v ? 'primary' : ''}`} onClick={() => setParams(v ? (['attention', 'expiring'].includes(v) ? { filter: v } : { status: v }) : {})}>{l}</button>
@@ -60,7 +60,7 @@ export default function Kits() {
       ) : (
         <div className="grid cards">
           {rows.map((k) => (
-            <div key={k.id} className="card" style={{ cursor: 'pointer' }} onClick={() => nav(`/kits/${k.id}`)}>
+            <div key={k.id} className="card" style={{ cursor: 'pointer' }} {...activate(() => nav(`/kits/${k.id}`))}>
               <div className="card-body stack" style={{ gap: 8 }}>
                 <div className="row between">
                   <div style={{ fontWeight: 800, fontSize: '1.15rem', color: 'var(--navy)' }}>{k.code}</div>
@@ -101,7 +101,7 @@ function NewKit({ onClose, onCreated }: { onClose: () => void; onCreated: (id: n
     }
   };
   return (
-    <Modal title="New kit" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!f.code} onClick={save}>Create kit</button></>}>
+    <Modal title="New kit" onClose={onClose} footer={<><Missing items={[[!f.code, 'kit code']]} /><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!f.code} onClick={save}>Create kit</button></>}>
       <label className="field">Site
         <select value={f.site_id} onChange={(e) => setF({ ...f, site_id: Number(e.target.value) })}>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
       </label>
@@ -111,7 +111,7 @@ function NewKit({ onClose, onCreated }: { onClose: () => void; onCreated: (id: n
         </select>
       </label>
       <div className="form-grid">
-        <label className="field">Kit code<input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} placeholder="CB-003" /></label>
+        <Field label="Kit code" required><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} placeholder="CB-003" /></Field>
         <label className="field">Location<input value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="OR 3 crash cart" /></label>
       </div>
       {err && <div className="err">{err}</div>}

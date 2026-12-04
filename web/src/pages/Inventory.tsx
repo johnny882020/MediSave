@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth, useSiteQuery } from '../auth';
 import { post, ApiError } from '../api';
-import { useData, Spinner, PageHead, Icon, Field, KV, StatusBadge, PACKAGE_STATUS, SignatureDialog, useToast, Empty, ExpiryBadge, csvHref, fmtDate, fmtDateTime } from '../ui';
+import { useData, Spinner, PageHead, Icon, Field, KV, StatusBadge, PACKAGE_STATUS, SignatureDialog, useToast, Empty, ExpiryBadge, csvHref, fmtDate, fmtDateTime, activate, Missing } from '../ui';
 
 export interface Pkg {
   id: number; site_id: number; product_id: number; product_name: string; strength: string | null; category: string; product_ndc: string | null; dscsa_covered: number;
@@ -37,29 +37,29 @@ export default function Inventory() {
         }
       />
       <div className="row wrap" style={{ marginBottom: 12 }}>
-        <input placeholder="Search product, lot, serial, NDC, kit…" value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} style={{ maxWidth: 280 }} />
-        <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} style={{ width: 'auto' }}>
+        <input aria-label="Search product, lot, serial, NDC, kit" placeholder="Search product, lot, serial, NDC, kit…" value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} style={{ maxWidth: 280 }} />
+        <select aria-label="Status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} style={{ width: 'auto' }}>
           <option value="">Active (stock, kits, quarantine)</option>
           {Object.entries(PACKAGE_STATUS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}
         </select>
-        <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} style={{ width: 'auto' }}>
+        <select aria-label="Category" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} style={{ width: 'auto' }}>
           <option value="">All categories</option><option value="rx">Rx drugs</option><option value="otc">OTC</option><option value="supplement">Dietary supplements</option>
         </select>
-        <select value={f.expiring_days} onChange={(e) => setF({ ...f, expiring_days: e.target.value })} style={{ width: 'auto' }}>
+        <select aria-label="Expiry" value={f.expiring_days} onChange={(e) => setF({ ...f, expiring_days: e.target.value })} style={{ width: 'auto' }}>
           <option value="">Any expiry</option><option value="0">Expired</option><option value="30">Expiring ≤ 30 days</option><option value="90">Expiring ≤ 90 days</option>
         </select>
         <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={f.hold} onChange={(e) => setF({ ...f, hold: e.target.checked })} style={{ width: 'auto' }} /> On hold only</label>
       </div>
       {!data ? <Spinner /> : data.length === 0 ? <div className="card"><Empty>No units match.</Empty></div> : (
-        <div className="card table-wrap">
+        <div className="card table-wrap" tabIndex={0}>
           <table className="t">
-            <thead><tr>{can('inventory.dispose') && <th />}<th>Product</th><th>Lot / serial</th><th>Expiry</th><th>Status</th><th>Location</th><th>Received from</th></tr></thead>
+            <thead><tr>{can('inventory.dispose') && <th><span className="sr-only">Select for disposal</span></th>}<th>Product</th><th>Lot / serial</th><th>Expiry</th><th>Status</th><th>Location</th><th>Received from</th></tr></thead>
             <tbody>
               {data.map((p) => (
-                <tr key={p.id} className="click" onClick={() => nav(`/packages/${p.id}`)}>
+                <tr key={p.id} className="click" {...activate(() => nav(`/packages/${p.id}`))}>
                   {can('inventory.dispose') && (
                     <td onClick={(e) => e.stopPropagation()}>
-                      {disposable(p) && <input type="checkbox" style={{ width: 'auto' }} checked={sel.includes(p.id)} onChange={(e) => setSel((s) => (e.target.checked ? [...s, p.id] : s.filter((x) => x !== p.id)))} />}
+                      {disposable(p) && <input type="checkbox" aria-label={`Select ${p.product_name} lot ${p.lot}${p.serial ? ` SN ${p.serial}` : ''}`} style={{ width: 'auto' }} checked={sel.includes(p.id)} onChange={(e) => setSel((s) => (e.target.checked ? [...s, p.id] : s.filter((x) => x !== p.id)))} />}
                     </td>
                   )}
                   <td>{p.product_name} {p.strength}<div className="tiny muted">{p.category.toUpperCase()}{p.product_ndc ? ` · NDC ${p.product_ndc}` : ''}</div></td>
@@ -154,8 +154,8 @@ export function PackageDetail() {
         <div className="card pad stack" style={{ marginBottom: 14, borderColor: '#f3b4ac' }}>
           <b>Quarantine and open a suspect-product investigation</b>
           <div className="small muted">The unit is removed from use (and from its kit) immediately. A pharmacist determines whether it is illegitimate.</div>
-          <Field label="Why is it suspect?"><textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Label print quality differs, seal looks tampered" /></Field>
-          <div className="row"><button className="btn" onClick={() => setInvestigating(false)}>Cancel</button><button className="btn danger" disabled={!reason.trim()} onClick={investigate}>Quarantine & investigate</button></div>
+          <Field label="Why is it suspect?" required><textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Label print quality differs, seal looks tampered" /></Field>
+          <div className="row"><Missing items={[[!reason.trim(), 'why it is suspect']]} /><button className="btn" onClick={() => setInvestigating(false)}>Cancel</button><button className="btn danger" disabled={!reason.trim()} onClick={investigate}>Quarantine & investigate</button></div>
         </div>
       )}
       {p.recalls.length > 0 && (

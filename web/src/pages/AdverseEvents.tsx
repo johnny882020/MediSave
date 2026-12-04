@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth, useSiteQuery } from '../auth';
 import { api, post, ApiError } from '../api';
-import { useData, Spinner, PageHead, Icon, Field, KV, Modal, SitePicker, useToast, Empty, StatusBadge, fmtDate, fmtDateTime } from '../ui';
+import { useData, Spinner, PageHead, Icon, Field, KV, Modal, SitePicker, useToast, Empty, StatusBadge, fmtDate, fmtDateTime, activate, Missing } from '../ui';
 
 const SERIOUS: Record<string, string> = {
   death: 'Death', life_threatening: 'Life-threatening', hospitalization: 'Hospitalization', disability: 'Disability or permanent damage',
@@ -32,12 +32,12 @@ export default function AdverseEvents() {
         actions={can('adverse_events.manage') && <button className="btn primary" onClick={() => setCreating(true)}>+ Report an event</button>}
       />
       {!data ? <Spinner /> : !data.length ? <div className="card"><Empty>No adverse events recorded.</Empty></div> : (
-        <div className="card table-wrap">
+        <div className="card table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>#</th><th>Event date</th><th>Product</th><th>What happened</th><th>Serious</th><th>Status</th></tr></thead>
             <tbody>
               {data.map((a) => (
-                <tr key={a.id} className="click" onClick={() => nav(`/adverse-events/${a.id}`)}>
+                <tr key={a.id} className="click" {...activate(() => nav(`/adverse-events/${a.id}`))}>
                   <td>{a.id}</td>
                   <td className="nowrap">{fmtDate(a.event_date)}</td>
                   <td>{a.product_name ?? '—'}<div className="tiny muted">{a.category === 'supplement' ? 'Dietary supplement' : 'Drug'}{a.lot && ` · lot ${a.lot}`}</div></td>
@@ -76,7 +76,7 @@ function AEForm({ initial, onClose, onSaved }: { initial?: AE; onClose: () => vo
     }
   };
   return (
-    <Modal wide title={initial ? `Edit adverse event #${initial.id}` : 'Report an adverse event'} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!site || !f.description || !f.event_date} onClick={save}>Save draft</button></>}>
+    <Modal wide title={initial ? `Edit adverse event #${initial.id}` : 'Report an adverse event'} onClose={onClose} footer={<><Missing items={[[!site, 'site'], [!f.event_date, 'date of event'], [!f.description, 'description of the event']]} /><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!site || !f.description || !f.event_date} onClick={save}>Save draft</button></>}>
       <div className="form-grid">
         {!siteId && !initial && <SitePicker value={site} onChange={setSite} />}
         <Field label="Product">
@@ -87,11 +87,11 @@ function AEForm({ initial, onClose, onSaved }: { initial?: AE; onClose: () => vo
         </Field>
         <Field label="Lot"><input value={f.lot} onChange={set('lot')} /></Field>
         <Field label="Expiry"><input type="date" value={f.expiry} onChange={set('expiry')} /></Field>
-        <Field label="Date of event"><input type="date" value={f.event_date} onChange={set('event_date')} /></Field>
+        <Field label="Date of event" required><input type="date" value={f.event_date} onChange={set('event_date')} /></Field>
         <Field label="Patient age"><input value={f.patient_age} onChange={set('patient_age')} placeholder="e.g. 67" /></Field>
         <Field label="Patient sex"><select value={f.patient_sex} onChange={set('patient_sex')}><option value="">—</option><option value="F">Female</option><option value="M">Male</option></select></Field>
       </div>
-      <Field label="Describe the event"><textarea rows={4} value={f.description} onChange={set('description')} placeholder="What happened, when, treatment given, relevant history (no names or record numbers)." /></Field>
+      <Field label="Describe the event" required><textarea rows={4} value={f.description} onChange={set('description')} placeholder="What happened, when, treatment given, relevant history (no names or record numbers)." /></Field>
       <Field label="Outcome"><input value={f.outcome} onChange={set('outcome')} placeholder="e.g. Recovered after treatment" /></Field>
       <div className="field">Seriousness (check all that apply)
         <div className="check-grid">

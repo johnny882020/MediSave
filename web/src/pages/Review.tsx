@@ -63,7 +63,7 @@ export default function Review() {
           <h2>Contents ({items.length} units)</h2>
           <span className="tiny muted">Filled by {f.started_by_name} · submitted {fmtDateTime(f.submitted_at)} · seal <b className="mono">{f.seal_number ?? '—'}</b></span>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>Slot</th><th>Medication</th><th>Lot</th><th>Serial</th><th>Expiry</th></tr></thead>
             <tbody>
@@ -93,7 +93,7 @@ export default function Review() {
       {(rejects.length > 0 || removals.length > 0) && (
         <div className="card" style={{ marginBottom: 14 }}>
           <div className="card-head"><h2>Exceptions & removals during this fill</h2></div>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="t">
               <tbody>
                 {[...rejects, ...removals].sort((a, b) => a.id - b.id).map((s) => (

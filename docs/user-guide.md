@@ -4,7 +4,9 @@ MediSave runs in a web browser on a phone, tablet or computer. Sign in with your
 
 - **Scanning:** tap **Camera** to scan with the phone, or click into a scan box and use a USB or Bluetooth handheld scanner. You can also type the code.
 - **Signing:** when MediSave asks for a signature, it shows your name, your credentials and what the signature means. Re-enter your password to sign. A signature is permanent and is linked to the exact record you signed.
-- **Sign-out:** MediSave signs you out after 15 minutes without activity (your administrator may set another time). Five wrong passwords lock the account for 15 minutes.
+- **Sign-out:** MediSave signs you out after 15 minutes without activity (your administrator may set another time). Two minutes before, it asks **Are you still there?**: choose **Stay signed in** to keep working. After an automatic sign-out, anything you had not saved was not kept: check your last step when you sign in again. Five wrong passwords lock the account for 15 minutes.
+- **Required entries** are marked with \*. If a button is greyed out, the line next to it says what is still needed.
+- **Scan sounds:** a short rising chirp means accepted; three low buzzes mean rejected. The screen always shows the result in words as well. Every scan is recorded with its result.
 - **Site:** if you work at more than one site, choose one at the top of the screen, or **All my sites**.
 - **Password:** to change it, tap your name at the top (on a phone: **More → Change my password**).
 
@@ -133,6 +135,7 @@ Start with **Getting started** on the dashboard: it lists the setup steps in ord
 
 Auditors can read everything and change nothing.
 - **Audit trail:** filter by person, action, record type and dates. Open an entry for details and its hash. **Verify integrity** re-checks the whole hash chain. Any change to past entries shows as a broken chain.
+- **Scan log** (Audit trail → Scan log): every scan anyone entered, with who, when, which screen, how it was entered (camera, handheld scanner or typed), the code, what it identified, and the result. Filter by text, screen, result and dates; **Download CSV**. Entries cannot be changed or deleted.
 - **Electronic signatures:** every signature, with name, role, meaning, time and fingerprints of the record and the signature.
 - **Reports:** expiry, productivity, the kit verification log (with signatures), and the expiry forecast. Use **Download CSV** for survey evidence.
 

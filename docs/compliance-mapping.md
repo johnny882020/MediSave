@@ -4,7 +4,7 @@ This document lists each requirement MediSave supports, how it supports it, wher
 
 The citations are a working map for validation, not legal advice. Confirm the current text of each rule, and your state's rules, with your compliance team.
 
-**Tests:** the test names below are the exact names in `server/test/`. All 32 pass (`npm test`).
+**Tests:** the test names below are the exact names in `server/test/`. All 33 pass (`npm test`).
 **Screenshots:** paths are relative to `docs/screenshots/`. D3 = `deliverable-3/`, D4 = `deliverable-4/`, D5 = `deliverable-5/`.
 
 ---
@@ -32,6 +32,7 @@ The citations are a working map for validation, not legal advice. Confirm the cu
 | §11.10(c) Protection of records through the retention period | Deletion of DSCSA records, audit entries and signatures is blocked in the database. Verified backups. | `db.ts` triggers; `backup.ts` | Test: *DSCSA records cannot be deleted* |
 | §11.10(d) Access limited to authorized individuals | Personal accounts, server-side sessions, and access by site. Users are deactivated, never deleted. The first administrator must replace the temporary password before using anything. | `lib/security.ts` `login`, `resolveSession`; `services/context.ts` `requireSite`; `bootstrap.ts` | Tests: *authentication: bad password, protected routes, lockout*; *site isolation: a technician cannot see another site*; *first admin is created once, audited, and must change the temporary password*. D5/01–02 |
 | §11.10(e) Secure, computer-generated, time-stamped audit trail | Every change is recorded with who, when (server time, UTC), what, and before and after values. Each entry includes the hash of the previous one, so a change anywhere breaks the chain. Triggers block updating or deleting entries. **Verify integrity** re-checks the chain on demand, and every backup checks it too. | `lib/audit.ts` `audit`, `verifyAuditChain`; `db.ts` `audit_log_no_update`, `audit_log_no_delete` | Test: *audit trail: hash chain verifies and detects tampering*. D4/23 |
+| Scan log: every scan a user enters | Each scan on the lookup, receiving, kit-fill, slot and verification screens is stored with who, when (UTC), site, screen, input method (camera, handheld scanner, typed), the exact code, what it identified, and the result (accepted, rejected with reason, not found, unreadable, suspect). Append-only: database triggers block changes and deletion. Pharmacists, administrators and auditors see it under **Audit trail → Scan log**, with CSV export. | `services/scanlog.ts`; `db.ts` `scan_events_no_update`, `scan_events_no_delete`; `routes.ts` `/api/scans` | Test: *scan log: every scan a user enters is stored with its result, and cannot be altered* |
 | §11.10(f) Operational checks: steps in the right order | Kit workflow: fill → submit → verify. Investigations must reach a determination before notifications, and all steps before closing. Requests are compiled before the response. | `services/kits.ts`, `services/compliance.ts` | Test: *full kit workflow: dual scan, rejections, submit, independent pharmacist e-signature* |
 | §11.10(g) Authority checks | Each action requires a role permission, checked on the server. The menu shows only what the role allows. | `lib/security.ts` `PERMISSIONS`, `can`; `services/context.ts` `requirePerm` | Test: *role-based access: technicians cannot verify kits or manage users* |
 | §11.10(h) Device checks: valid input source | Scans must parse as a GS1 element string, UPC, Digital Link or a MediSave kit or slot label. The slot label scanned must be the expected slot. | `lib/gs1.ts`; `services/kits.ts` `placeItem` | Tests: *MediSave kit and slot labels*; *garbage is rejected*. D3/08 |
@@ -52,6 +53,7 @@ The citations are a working map for validation, not legal advice. Confirm the cu
 | Independent pharmacist verification, remote | Pharmacist review shows automatic checks and every unit, then an e-signature. Self-verification is blocked. Tech-check-tech is a site option, off by default. | `services/kits.ts` `openReview`, `verifyFill` | Tests: *full kit workflow…*; *a pharmacist cannot verify a kit they filled*. D3/14–17 |
 | Recalls pinpointed to kit and slot | openFDA drug and food enforcement reports, or manual entry, are matched to units by NDC or UPC, lot and serial. Each match shows its kit and slot. Matched units cannot be placed. Each match is resolved with a signature. | `services/recalls.ts` `syncOpenFda`, `matchRecall`, `recallsBlocking`; `services/compliance.ts` `resolveRecallMatch` | Tests: *recall pinpoints the kit and slot, blocks use, and is resolved with a signature*; *manual recall entered later matches stock already received*. D4/11–13 |
 | Near-expiry and FEFO, kit risk, readiness | The dashboard shows a risk score for each kit, FEFO exchange suggestions, and a 12-month expiry forecast. | `services/insights.ts` | Test: *dashboard, FEFO suggestions and reports*. D3/18, D4/22 |
+| Human factors (FDA guidance *Applying Human Factors and Usability Engineering to Medical Devices*, 2026) | Critical tasks, use-related risk analysis and design controls; WCAG 2.2 AA accessibility check with 0 violations; validation testing plan. Applied voluntarily: MediSave is most likely not a medical device. | [`docs/human-factors.md`](human-factors.md) | axe-core check; tests listed in that document |
 | Productivity and verification reports | Fills, items, rejected scans, error rate, review times, and a verification log with signatures. CSV export. | `services/insights.ts` | Test: *dashboard, FEFO suggestions and reports*. D4/19–21 |
 
 ## 4. Dietary supplements and adverse events
@@ -67,7 +69,7 @@ The citations are a working map for validation, not legal advice. Confirm the cu
 |---|---|---|
 | Cross-site request forgery | Changes require JSON and a same-origin header. Cookies are `HttpOnly` and `SameSite=Strict`. With `COOKIE_SECURE=1`, cookies are sent only over HTTPS. | `app.ts` |
 | Transport encryption | Designed to run behind an HTTPS reverse proxy (`TRUST_PROXY=1`). | README, `docker-compose.yml` |
-| First installation | The first administrator comes from environment variables. MediSave refuses to start without a valid password. Demo data is off by default in Docker. | `bootstrap.ts`, `index.ts`, `Dockerfile` |
+| First installation | The first administrator comes from environment variables. MediSave refuses to start without a valid password. It starts with an empty database and never loads sample data: test fixtures exist only under `server/test/`. | `bootstrap.ts`, `index.ts`, `Dockerfile` |
 | Container | Runs as a non-root user, with a persistent `/data` volume and a health check. | `Dockerfile` |
 | Backup integrity | `npm run backup` uses `VACUUM INTO` while running, then verifies the audit chain in the copy (exit code 2 if broken). | `backup.ts` |
 
@@ -92,4 +94,5 @@ MediSave supports these but cannot do them alone:
    - pharmacist oversight
    - controlled substances: DEA records, CSOS and biennial inventory are not covered. MediSave records only the schedule.
 8. **Infrastructure:** HTTPS certificates, server hardening, operating system patches, a time source (NTP) for accurate time stamps, physical security, and disaster recovery.
-9. **Data retention:** keep backups for at least 6 years (DSCSA), or longer if a state or accreditor requires it.
+9. **Human factors validation testing** with at least 15 representative users per user group, in a simulated use environment, before go-live (plan in [`human-factors.md`](human-factors.md), section 8).
+10. **Data retention:** keep backups for at least 6 years (DSCSA), or longer if a state or accreditor requires it.

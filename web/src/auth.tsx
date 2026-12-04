@@ -31,8 +31,14 @@ interface AuthState {
   can: (perm: string) => boolean;
   idleMinutes: number;
   notice: string | null;
+  /** Seconds until automatic sign-out, while the warning is showing; otherwise null. */
+  idleLeft: number | null;
+  stayActive: () => Promise<void>;
   refresh: () => Promise<void>;
 }
+
+/** How long before automatic sign-out the warning appears. */
+export const IDLE_WARNING_SECONDS = 120;
 
 const Ctx = createContext<AuthState>(null as unknown as AuthState);
 export const useAuth = () => useContext(Ctx);
@@ -73,9 +79,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refresh();
+    // Only tell the user their session ended if they were signed in: no false alarm on a first visit.
     const onUnauth = () => {
-      setUser(null);
-      setNotice('Your session ended. Please sign in again.');
+      setUser((was) => {
+        if (was) setNotice('Your session ended. Anything you had not saved was not kept. Please sign in again.');
+        return null;
+      });
     };
     window.addEventListener('medisave:unauthorized', onUnauth);
     return () => window.removeEventListener('medisave:unauthorized', onUnauth);
@@ -88,14 +97,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [sites, siteId]);
 
   // Idle timeout (21 CFR 11.300 / HIPAA-style automatic logoff), mirrored from the server.
+  // Human factors (FDA HFE guidance, Table B.1): warn before signing out, and say plainly
+  // afterwards that the session timed out and that unsaved entries were not kept.
+  const [idleLeft, setIdleLeft] = useState<number | null>(null);
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setIdleLeft(null);
+      return;
+    }
     const t = setInterval(() => {
-      if (Date.now() - getLastApiActivity() > idleMinutes * 60_000) {
+      const left = Math.ceil((idleMinutes * 60_000 - (Date.now() - getLastApiActivity())) / 1000);
+      if (left <= 0) {
         setUser(null);
-        setNotice(`Signed out after ${idleMinutes} minutes of inactivity.`);
-      }
-    }, 20_000);
+        setIdleLeft(null);
+        setNotice(`You were signed out after ${idleMinutes} minutes without activity. Anything you had not saved was not kept: please check your last step.`);
+      } else setIdleLeft(left <= IDLE_WARNING_SECONDS ? left : null);
+    }, 1000);
     return () => clearInterval(t);
   }, [user, idleMinutes]);
 
@@ -109,6 +126,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       idleMinutes,
       notice,
+      idleLeft,
+      stayActive: async () => {
+        await api('/api/auth/me');
+        setIdleLeft(null);
+      },
       refresh,
       login: async (username, password) => {
         await post('/api/auth/login', { username, password });
@@ -127,7 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       can: (perm) => !!user && (perms[perm] ?? []).includes(user.role),
     }),
-    [user, sites, siteId, loading, idleMinutes, notice, perms, refresh],
+    [user, sites, siteId, loading, idleMinutes, notice, idleLeft, perms, refresh],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -80,7 +80,7 @@ export default function KitDetail() {
 
       <div className="card">
         <div className="card-head"><h2>Fill & verification history</h2></div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="t">
             <thead><tr><th>Session</th><th>Filled by</th><th>Status</th><th>Signed by</th><th>Seal</th></tr></thead>
             <tbody>

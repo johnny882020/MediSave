@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
 import { api } from './api';
-import { Icon, Spinner, PageHead } from './ui';
+import { Icon, Spinner, PageHead, Modal } from './ui';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Kits from './pages/Kits';
@@ -75,6 +75,30 @@ function usePendingCount() {
   return n;
 }
 
+/** Shown before the automatic sign-out so work in progress is not lost by surprise. */
+function IdleWarning() {
+  const { idleLeft, stayActive, logout } = useAuth();
+  if (idleLeft == null) return null;
+  const m = Math.floor(idleLeft / 60);
+  const s = String(idleLeft % 60).padStart(2, '0');
+  return (
+    <Modal
+      title="Are you still there?"
+      alert
+      onClose={stayActive}
+      footer={<>
+        <button className="btn" onClick={() => logout('You signed out.')}>Sign out now</button>
+        <button className="btn primary lg" autoFocus onClick={stayActive}>Stay signed in</button>
+      </>}
+    >
+      <div className="stack">
+        <p style={{ margin: 0, fontSize: 18 }}>For security you will be signed out in <b className="mono">{m}:{s}</b>.</p>
+        <p className="muted" style={{ margin: 0 }}>Anything you have not saved will not be kept. Choose <b>Stay signed in</b> to continue where you are.</p>
+      </div>
+    </Modal>
+  );
+}
+
 function Shell() {
   const { user, sites, siteId, setSiteId, logout, can } = useAuth();
   const pending = usePendingCount();
@@ -88,6 +112,7 @@ function Shell() {
   const compliance = useCompliance();
   return (
     <div className="shell">
+      <IdleWarning />
       <aside className="sidebar">
         <div className="brand"><img src="/favicon.svg" alt="" /><span>Medi<b>Save</b></span></div>
         <nav className="nav">
