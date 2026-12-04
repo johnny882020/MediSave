@@ -86,7 +86,7 @@ export function fefoSuggestions(ctx: Ctx, siteId: unknown, horizonDays = 60): Ro
       days_to_expiry: daysBetween(todayIso(), it.expiry),
       replacement: replacement ?? null,
       action: replacement
-        ? `Exchange ${it.product_name} lot ${it.lot} (exp ${it.expiry}) in ${it.kit_code}/${it.slot_code} with lot ${replacement.lot} (exp ${replacement.expiry}) from ${replacement.storage_location ?? 'stock'}`
+        ? `Exchange ${it.product_name} lot ${it.lot}${it.serial ? ` SN ${it.serial}` : ''} (exp ${it.expiry}) in ${it.kit_code}/${it.slot_code} with lot ${replacement.lot}${replacement.serial ? ` SN ${replacement.serial}` : ''} (exp ${replacement.expiry}) from ${replacement.storage_location ?? 'stock'}`
         : `Order ${it.product_name}: no in-stock unit expires after ${it.expiry} (needed for ${it.kit_code}/${it.slot_code})`,
     };
   });

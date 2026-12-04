@@ -96,8 +96,8 @@ Top risks (AI readiness score):
 FEFO recommendations:
 ```json
 [
-  "Exchange Atropine Sulfate Injection lot AT2311 (exp 2026-12-16) in CB-001/A2 with lot AT2405 (exp 2027-12-19) from Pharmacy stock",
-  "Exchange Atropine Sulfate Injection lot AT2311 (exp 2026-12-16) in CB-001/A2 with lot AT2405 (exp 2027-12-19) from Pharmacy stock"
+  "Exchange Atropine Sulfate Injection lot AT2311 SN S100006 (exp 2026-12-16) in CB-001/A2 with lot AT2405 SN S100008 (exp 2027-12-19) from Pharmacy stock",
+  "Exchange Atropine Sulfate Injection lot AT2311 SN S100007 (exp 2026-12-16) in CB-001/A2 with lot AT2405 SN S100009 (exp 2027-12-19) from Pharmacy stock"
 ]
 ```
 
@@ -154,7 +154,7 @@ Status: `pending_verification`, rejected scans in this session: **3** (feeds the
     "filled_by": "Arjun Patel",
     "items_added": 14,
     "rejected_scans": 0,
-    "submitted_at": "2026-12-04T09:32:29.163Z"
+    "submitted_at": "2026-12-04T09:32:40.739Z"
   },
   {
     "kit": "CB-002",
@@ -162,7 +162,7 @@ Status: `pending_verification`, rejected scans in this session: **3** (feeds the
     "filled_by": "Maria Garcia",
     "items_added": 14,
     "rejected_scans": 3,
-    "submitted_at": "2026-12-04T09:32:29.457Z"
+    "submitted_at": "2026-12-04T09:32:40.989Z"
   }
 ]
 ```
@@ -173,7 +173,7 @@ Signature recorded (Part 11 §11.50/§11.70):
   "signer": "David Chen, RPh",
   "role": "pharmacist",
   "meaning": "I verified the contents, lot numbers, expiration dates and slot placement of this kit",
-  "signed_at": "2026-12-04T09:32:29.539Z",
+  "signed_at": "2026-12-04T09:32:41.062Z",
   "record_sha256": "22a32e44eca1ff3e99cd6707b17d161dcb266a54625f9f0b75594a10d07814ad"
 }
 ```
@@ -199,39 +199,39 @@ Kit status after signing: `ready`, kit expiry: **2027-08-21**
 ```json
 [
   {
-    "ts": "2026-12-04T09:32:29.581Z",
+    "ts": "2026-12-04T09:32:41.100Z",
     "user": "admin",
     "action": "auth.login",
     "entity": "user#1",
-    "hash": "0b145a5811fc2dbb…"
+    "hash": "2ea645f4c5f6605c…"
   },
   {
-    "ts": "2026-12-04T09:32:29.539Z",
+    "ts": "2026-12-04T09:32:41.062Z",
     "user": "rph.chen",
     "action": "kit.verified",
     "entity": "kit#4",
-    "hash": "3b69233c7823ebfe…"
+    "hash": "c751f2491424ed0c…"
   },
   {
-    "ts": "2026-12-04T09:32:29.539Z",
+    "ts": "2026-12-04T09:32:41.062Z",
     "user": "rph.chen",
     "action": "esig.applied",
     "entity": "kit_fill#6",
-    "hash": "8bde77ac3fc92aec…"
+    "hash": "648c6f7ed79299be…"
   },
   {
-    "ts": "2026-12-04T09:32:29.500Z",
+    "ts": "2026-12-04T09:32:41.026Z",
     "user": "rph.chen",
     "action": "esig.failed",
     "entity": "kit_fill#6",
-    "hash": "f5cbe9eaa6015b07…"
+    "hash": "f205596ae9110800…"
   },
   {
-    "ts": "2026-12-04T09:32:29.457Z",
+    "ts": "2026-12-04T09:32:40.989Z",
     "user": "tech.garcia",
     "action": "kit.fill_submitted",
     "entity": "kit#4",
-    "hash": "d690be9397e42b58…"
+    "hash": "cf02b6dd1d2e6d06…"
   }
 ]
 ```
@@ -239,6 +239,6 @@ Kit status after signing: `ready`, kit expiry: **2027-08-21**
 {
   "ok": true,
   "entries": 130,
-  "headHash": "0b145a5811fc2dbba2a772e72818e70bacaf38287c3055d9c351ab18e69fde98"
+  "headHash": "2ea645f4c5f6605c720f56f6a0c9ccfd1255c4e40374542c4ca436049becd2cf"
 }
 ```
