@@ -169,6 +169,7 @@ CREATE TABLE IF NOT EXISTS kits (
   expires_at TEXT,
   last_verified_at TEXT,
   last_verified_by INTEGER REFERENCES users(id),
+  opened_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

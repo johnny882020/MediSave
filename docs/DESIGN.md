@@ -1,6 +1,6 @@
 # MediSave: Design Document (Deliverable 1 of 5, for approval)
 
-> Status: **awaiting approval**. Nothing past the infrastructure stage will be built until you approve or correct this document.
+> Status: **approved ✓**. Decisions: scope as is · English interface · SQLite (move to PostgreSQL later).
 
 ## 1. Sources and what was taken from each
 

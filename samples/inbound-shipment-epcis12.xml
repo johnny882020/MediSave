@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<epcis:EPCISDocument xmlns:epcis="urn:epcglobal:epcis:xsd:1" xmlns:cbvmda="urn:epcglobal:cbv:mda" xmlns:gs1ushc="http://epcis.gs1us.org/hc/ns" schemaVersion="1.2" creationDate="2026-12-01T14:00:00Z">
+  <EPCISHeader>
+    <extension>
+      <EPCISMasterData>
+        <VocabularyList>
+          <Vocabulary type="urn:epcglobal:epcis:vtype:EPCClass">
+            <VocabularyElementList>
+              <VocabularyElement id="urn:epc:idpat:sgtin:0309991.010110.*">
+                <attribute id="urn:epcglobal:cbv:mda#additionalTradeItemIdentification">0999-1101-10</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#additionalTradeItemIdentificationTypeCode">FDA_NDC_10</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#regulatedProductName">Epinephrine Injection (Abboject)</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#manufacturerOfTradeItemPartyName">Apex Generics Inc.</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#dosageFormType">Injection, solution, prefilled syringe</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#strengthDescription">1 mg/10 mL (0.1 mg/mL)</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#netContentDescription">10 mL</attribute>
+              </VocabularyElement>
+            </VocabularyElementList>
+          </Vocabulary>
+          <Vocabulary type="urn:epcglobal:epcis:vtype:Location">
+            <VocabularyElementList>
+              <VocabularyElement id="urn:epc:id:sgln:0999000.00011.0">
+                <attribute id="urn:epcglobal:cbv:mda#name">Midwest Pharma Distribution LLC</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#streetAddressOne">400 Commerce Pkwy</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#city">Indianapolis</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#state">IN</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#postalCode">46204</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#countryCode">US</attribute>
+              </VocabularyElement>
+              <VocabularyElement id="urn:epc:id:sgln:0999000.00001.0">
+                <attribute id="urn:epcglobal:cbv:mda#name">Lakeside Surgery Center</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#city">Columbus</attribute>
+                <attribute id="urn:epcglobal:cbv:mda#state">OH</attribute>
+              </VocabularyElement>
+            </VocabularyElementList>
+          </Vocabulary>
+        </VocabularyList>
+      </EPCISMasterData>
+    </extension>
+  </EPCISHeader>
+  <EPCISBody>
+    <EventList>
+      <ObjectEvent>
+        <eventTime>2026-11-20T09:00:00Z</eventTime>
+        <eventTimeZoneOffset>-05:00</eventTimeZoneOffset>
+        <epcList><epc>urn:epc:id:sgtin:0309991.010110.E900001</epc><epc>urn:epc:id:sgtin:0309991.010110.E900002</epc><epc>urn:epc:id:sgtin:0309991.010110.E900003</epc></epcList>
+        <action>ADD</action>
+        <bizStep>urn:epcglobal:cbv:bizstep:commissioning</bizStep>
+        <disposition>urn:epcglobal:cbv:disp:active</disposition>
+        <extension><ilmd><cbvmda:lotNumber>EP25C04</cbvmda:lotNumber><cbvmda:itemExpirationDate>2028-03-31</cbvmda:itemExpirationDate></ilmd></extension>
+      </ObjectEvent>
+      <AggregationEvent>
+        <eventTime>2026-11-30T15:00:00Z</eventTime>
+        <eventTimeZoneOffset>-05:00</eventTimeZoneOffset>
+        <parentID>urn:epc:id:sscc:0999000.0000012345</parentID>
+        <childEPCs><epc>urn:epc:id:sgtin:0309991.010110.E900001</epc><epc>urn:epc:id:sgtin:0309991.010110.E900002</epc><epc>urn:epc:id:sgtin:0309991.010110.E900003</epc></childEPCs>
+        <action>ADD</action>
+        <bizStep>urn:epcglobal:cbv:bizstep:packing</bizStep>
+      </AggregationEvent>
+      <ObjectEvent>
+        <eventTime>2026-12-01T13:30:00Z</eventTime>
+        <eventTimeZoneOffset>-05:00</eventTimeZoneOffset>
+        <epcList><epc>urn:epc:id:sscc:0999000.0000012345</epc></epcList>
+        <action>OBSERVE</action>
+        <bizStep>urn:epcglobal:cbv:bizstep:shipping</bizStep>
+        <disposition>urn:epcglobal:cbv:disp:in_transit</disposition>
+        <bizTransactionList>
+          <bizTransaction type="urn:epcglobal:cbv:btt:po">urn:epcglobal:cbv:bt:0999000000017:PO-26-3310</bizTransaction>
+          <bizTransaction type="urn:epcglobal:cbv:btt:inv">urn:epcglobal:cbv:bt:0999000000116:INV-991204</bizTransaction>
+        </bizTransactionList>
+        <extension>
+          <sourceList><source type="urn:epcglobal:cbv:sdt:owning_party">urn:epc:id:sgln:0999000.00011.0</source></sourceList>
+          <destinationList><destination type="urn:epcglobal:cbv:sdt:owning_party">urn:epc:id:sgln:0999000.00001.0</destination></destinationList>
+        </extension>
+        <gs1ushc:dscsaTransactionStatement><gs1ushc:affirmTransactionStatement>true</gs1ushc:affirmTransactionStatement></gs1ushc:dscsaTransactionStatement>
+      </ObjectEvent>
+    </EventList>
+  </EPCISBody>
+</epcis:EPCISDocument>

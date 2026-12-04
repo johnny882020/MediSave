@@ -1,0 +1,88 @@
+{
+  "@context": [
+    "https://ref.gs1.org/standards/epcis/2.0.0/epcis-context.jsonld",
+    {
+      "gs1ushc": "http://epcis.gs1us.org/hc/ns",
+      "cbvmda": "urn:epcglobal:cbv:mda:"
+    }
+  ],
+  "type": "EPCISDocument",
+  "schemaVersion": "2.0",
+  "creationDate": "2026-12-02T10:00:00Z",
+  "epcisHeader": {
+    "epcisMasterData": {
+      "vocabularyList": [
+        {
+          "type": "urn:epcglobal:epcis:vtype:Location",
+          "vocabularyElementList": [
+            {
+              "id": "https://id.gs1.org/414/0999000000116",
+              "attributes": [
+                {
+                  "id": "cbvmda:name",
+                  "attribute": "Midwest Pharma Distribution LLC"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "epcisBody": {
+    "eventList": [
+      {
+        "type": "ObjectEvent",
+        "eventTime": "2026-11-25T08:00:00Z",
+        "eventTimeZoneOffset": "-05:00",
+        "action": "ADD",
+        "bizStep": "commissioning",
+        "epcList": [
+          "https://id.gs1.org/01/00309991101100/21/E900101",
+          "https://id.gs1.org/01/00309991101100/21/E900102"
+        ],
+        "ilmd": {
+          "cbvmda:lotNumber": "EP25C09",
+          "cbvmda:itemExpirationDate": "2028-05-31"
+        }
+      },
+      {
+        "type": "ObjectEvent",
+        "eventTime": "2026-12-02T09:00:00Z",
+        "eventTimeZoneOffset": "-05:00",
+        "action": "OBSERVE",
+        "bizStep": "shipping",
+        "disposition": "in_transit",
+        "epcList": [
+          "https://id.gs1.org/01/00309991101100/21/E900101",
+          "https://id.gs1.org/01/00309991101100/21/E900102"
+        ],
+        "bizTransactionList": [
+          {
+            "type": "po",
+            "bizTransaction": "urn:epcglobal:cbv:bt:0999000000017:PO-26-3402"
+          },
+          {
+            "type": "inv",
+            "bizTransaction": "urn:epcglobal:cbv:bt:0999000000116:INV-991377"
+          }
+        ],
+        "sourceList": [
+          {
+            "type": "owning_party",
+            "source": "https://id.gs1.org/414/0999000000116"
+          }
+        ],
+        "destinationList": [
+          {
+            "type": "owning_party",
+            "destination": "https://id.gs1.org/414/0999000000017"
+          }
+        ],
+        "gs1ushc:dscsaTransactionStatement": {
+          "gs1ushc:affirmTransactionStatement": true
+        }
+      }
+    ]
+  }
+}
