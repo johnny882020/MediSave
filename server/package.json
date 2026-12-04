@@ -6,10 +6,11 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning src/index.ts",
     "dev": "node --watch --disable-warning=ExperimentalWarning src/index.ts",
-    "seed": "node --disable-warning=ExperimentalWarning src/seed.ts",
     "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "backup": "node --disable-warning=ExperimentalWarning src/backup.ts"
+    "backup": "node --disable-warning=ExperimentalWarning src/backup.ts",
+    "fixture-server": "node --disable-warning=ExperimentalWarning test/fixture-server.ts",
+    "api-walkthrough": "node --disable-warning=ExperimentalWarning scripts/api-walkthrough.ts"
   },
   "engines": {
     "node": ">=22.18"

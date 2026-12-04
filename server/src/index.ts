@@ -2,7 +2,6 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { Db } from './db.ts';
 import { createApp } from './app.ts';
-import { seedIfEmpty } from './seed.ts';
 import { bootstrapAdmin } from './bootstrap.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -10,15 +9,14 @@ const dbFile = resolve(process.env.DATABASE_FILE ?? join(here, '../../data/medis
 const port = Number(process.env.PORT ?? 3000);
 
 const db = new Db(dbFile);
-if (process.env.SEED_DEMO !== '0') seedIfEmpty(db);
-else {
-  try {
-    if (bootstrapAdmin(db) === 'created') console.log('Created the first administrator. Sign in and choose a new password.');
-  } catch (e) {
-    console.error((e as Error).message);
-    db.close();
-    process.exit(1);
-  }
+// The database starts empty and holds only what users enter. On the very first start, the
+// first administrator is created from environment variables (see bootstrap.ts).
+try {
+  if (bootstrapAdmin(db) === 'created') console.log('Created the first administrator. Sign in and choose a new password.');
+} catch (e) {
+  console.error((e as Error).message);
+  db.close();
+  process.exit(1);
 }
 
 const app = createApp(db, { staticDir: resolve(process.env.STATIC_DIR ?? join(here, '../../web/dist')) });

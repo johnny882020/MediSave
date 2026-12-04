@@ -1,5 +1,5 @@
 /**
- * End-to-end API tests: a real HTTP server over an in-memory database seeded with the demo data.
+ * End-to-end API tests: a real HTTP server over an in-memory database loaded with the test fixtures.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { Db } from '../src/db.ts';
 import { createApp } from '../src/app.ts';
-import { seed, DEMO_PASSWORD } from '../src/seed.ts';
+import { loadFixtures, TEST_PASSWORD } from './fixtures.ts';
 import { buildGs1 } from '../src/lib/gs1.ts';
 import { addDays, todayIso } from '../src/lib/util.ts';
 
@@ -37,14 +37,14 @@ class Client {
 
 async function loginAs(username: string) {
   const c = new Client();
-  const r = await c.post('/api/auth/login', { username, password: DEMO_PASSWORD });
+  const r = await c.post('/api/auth/login', { username, password: TEST_PASSWORD });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   return c;
 }
 
 before(async () => {
   db = new Db(':memory:');
-  seed(db);
+  loadFixtures(db);
   server = createApp(db).listen(0);
   await new Promise((r) => server.once('listening', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -62,7 +62,7 @@ test('authentication: bad password, protected routes, lockout', async () => {
   assert.equal((await anon.get('/api/kits')).status, 401);
   assert.equal((await anon.post('/api/auth/login', { username: 'tech.patel', password: 'nope' })).status, 401);
   for (let i = 0; i < 4; i++) await anon.post('/api/auth/login', { username: 'tech.patel', password: 'nope' });
-  const locked = await anon.post('/api/auth/login', { username: 'tech.patel', password: DEMO_PASSWORD });
+  const locked = await anon.post('/api/auth/login', { username: 'tech.patel', password: TEST_PASSWORD });
   assert.equal(locked.status, 423, 'locked after 5 failures');
   db.run("UPDATE users SET locked_until = NULL, failed_attempts = 0 WHERE username = 'tech.patel'");
 });
@@ -132,7 +132,7 @@ test('full kit workflow: dual scan, rejections, submit, independent pharmacist e
   const filler = await loginAs('rph.miller');
   r = await rph.post(`/api/fills/${fill.id}/verify`, { decision: 'approve', password: 'wrong-password' });
   assert.equal(r.status, 401);
-  r = await rph.post(`/api/fills/${fill.id}/verify`, { decision: 'approve', password: DEMO_PASSWORD });
+  r = await rph.post(`/api/fills/${fill.id}/verify`, { decision: 'approve', password: TEST_PASSWORD });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.status, 'approved');
   assert.equal(r.data.kit.status, 'ready');
@@ -153,7 +153,7 @@ test('a pharmacist cannot verify a kit they filled', async () => {
   let r = await rph.post(`/api/fills/${fill.id}/place`, { item: buildGs1({ gtin: repl.gtin, expiry: repl.expiry, lot: repl.lot, serial: repl.serial }), slot: `MSS:${kit.template_id}:${db.get('SELECT slot_code FROM template_slots WHERE id = ?', pkg.slot_id)!.slot_code}` });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   await rph.post(`/api/fills/${fill.id}/submit`, {});
-  r = await rph.post(`/api/fills/${fill.id}/verify`, { decision: 'approve', password: DEMO_PASSWORD });
+  r = await rph.post(`/api/fills/${fill.id}/verify`, { decision: 'approve', password: TEST_PASSWORD });
   assert.equal(r.status, 403);
 });
 
@@ -165,7 +165,7 @@ test('recall pinpoints the kit and slot, blocks use, and is resolved with a sign
   assert.equal(m.kit_code, 'ANA-101');
   assert.equal(m.slot_code, 'A3');
   assert.equal(db.get('SELECT status FROM kits WHERE code = ?', 'ANA-101')!.status, 'action_required');
-  const r = await rph.post(`/api/recall-matches/${m.id}/resolve`, { resolution: 'removed', note: 'Pulled vial, quarantined for return', password: DEMO_PASSWORD });
+  const r = await rph.post(`/api/recall-matches/${m.id}/resolve`, { resolution: 'removed', note: 'Pulled vial, quarantined for return', password: TEST_PASSWORD });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(db.get('SELECT status FROM packages WHERE id = ?', m.package_id)!.status, 'quarantined');
   assert.equal(db.get('SELECT status FROM kits WHERE code = ?', 'ANA-101')!.status, 'needs_restock');
@@ -239,7 +239,7 @@ test('suspect -> illegitimate investigation sets a 24-hour FDA notification dead
   let r = await tech.post('/api/investigations', { site_id: site, package_id: p.id, reason: 'Seal appears tampered', source: 'manual' });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(db.get('SELECT status FROM packages WHERE id = ?', p.id)!.status, 'quarantined');
-  r = await rph.post(`/api/investigations/${r.data.id}/decide`, { decision: 'illegitimate', illegitimate_type: 'counterfeit', note: 'Manufacturer confirmed serial never issued', password: DEMO_PASSWORD });
+  r = await rph.post(`/api/investigations/${r.data.id}/decide`, { decision: 'illegitimate', illegitimate_type: 'counterfeit', note: 'Manufacturer confirmed serial never issued', password: TEST_PASSWORD });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.ok(r.data.fda_hours_remaining > 23 && r.data.fda_hours_remaining <= 24);
   assert.equal(r.data.form_3911.classification_of_notification, 'counterfeit');
@@ -257,7 +257,7 @@ test('regulator request: compile TI/TS + EPCIS and respond with signature', asyn
   assert.equal(d.data.preview.package_count, 1);
   assert.equal(d.data.preview.transactions[0].transaction_statement.affirmed, true);
   assert.equal(d.data.preview.epcis.type, 'EPCISDocument');
-  const r = await rph.post(`/api/info-requests/${req.id}/respond`, { password: DEMO_PASSWORD });
+  const r = await rph.post(`/api/info-requests/${req.id}/respond`, { password: TEST_PASSWORD });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.request.status, 'responded');
 });

@@ -1,5 +1,5 @@
 /**
- * First start of a production install (SEED_DEMO=0): create the first administrator from
+ * First start on an empty database: create the first administrator from
  * MEDISAVE_ADMIN_USERNAME / MEDISAVE_ADMIN_PASSWORD. The password is temporary: the server
  * forces a change at first sign-in, so the person who deployed the container never knows
  * the administrator's working password (21 CFR 11.300(b)).
@@ -14,7 +14,7 @@ export function bootstrapAdmin(db: Db, env: NodeJS.ProcessEnv = process.env): 'e
   const username = (env.MEDISAVE_ADMIN_USERNAME ?? 'admin').trim();
   const password = env.MEDISAVE_ADMIN_PASSWORD ?? '';
   if (!/^[a-z0-9._-]{3,40}$/i.test(username)) throw new Error('MEDISAVE_ADMIN_USERNAME: 3-40 letters, digits, dot, dash or underscore');
-  if (!password) throw new Error('The database has no users. Set MEDISAVE_ADMIN_PASSWORD (and optionally MEDISAVE_ADMIN_USERNAME) to create the first administrator, or SEED_DEMO=1 for demo data.');
+  if (!password) throw new Error('The database has no users. Set MEDISAVE_ADMIN_PASSWORD (and optionally MEDISAVE_ADMIN_USERNAME) to create the first administrator.');
   const problems = passwordProblems(password, username);
   if (problems.length) throw new Error(`MEDISAVE_ADMIN_PASSWORD must contain: ${problems.join(', ')}`);
   const now = nowIso();

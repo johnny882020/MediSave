@@ -1,15 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '../auth';
 import { ApiError } from '../api';
-
-const DEMO = [
-  ['tech.garcia', 'Technician · fills kits'],
-  ['rph.miller', 'Pharmacist · verifies remotely'],
-  ['rph.chen', 'Pharmacist (second verifier)'],
-  ['admin', 'Administrator'],
-  ['surveyor', 'Auditor (read-only)'],
-];
-const DEMO_PASSWORD = 'MediSave!2026';
 
 export default function Login() {
   const { login, notice } = useAuth();
@@ -17,16 +8,12 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [demo, setDemo] = useState(false);
-  useEffect(() => {
-    fetch('/api/health').then((r) => r.json()).then((h) => setDemo(!!h.demo)).catch(() => {});
-  }, []);
 
-  const submit = async (u = username, p = password) => {
+  const submit = async () => {
     setBusy(true);
     setErr(null);
     try {
-      await login(u, p);
+      await login(username, password);
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : 'Cannot reach the server');
       setBusy(false);
@@ -65,17 +52,6 @@ export default function Login() {
           <label className="field">Password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           {err && <div className="err">{err}</div>}
           <button className="btn primary lg block" disabled={busy || !username || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
-          {demo && (
-            <div className="demo-users">
-              <div className="muted" style={{ marginBottom: 4 }}>Demo accounts (password <code>{DEMO_PASSWORD}</code>):</div>
-              {DEMO.map(([u, d]) => (
-                <div key={u}>
-                  <button type="button" onClick={() => { setUsername(u); setPassword(DEMO_PASSWORD); submit(u, DEMO_PASSWORD); }}>{u}</button>{' '}
-                  <span className="muted">· {d}</span>
-                </div>
-              ))}
-            </div>
-          )}
         </form>
       </div>
     </div>

@@ -1,5 +1,5 @@
 // Drives the real UI through the Deliverable 4 (DSCSA & compliance) flows and captures screenshots.
-// Usage: node scripts/ui-walkthrough-d4.cjs <out-dir>   (server on http://localhost:3100 with fresh demo data)
+// Usage: node scripts/ui-walkthrough-d4.cjs <out-dir>   (npm run fixture-server first: in-memory test data on http://localhost:3100)
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const fs = require('fs');
@@ -24,7 +24,7 @@ async function login(page, user) {
 }
 async function logout(page) {
   await page.locator('button[title="Sign out"]').click();
-  await page.waitForSelector('.demo-users, input[autocomplete="username"], form');
+  await page.waitForSelector('input[autocomplete="username"]');
 }
 async function shot(page, name, full = true) {
   await page.waitForLoadState('networkidle');

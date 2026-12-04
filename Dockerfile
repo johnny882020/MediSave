@@ -17,8 +17,7 @@ FROM node:22-slim
 ENV NODE_ENV=production \
     PORT=3000 \
     DATABASE_FILE=/data/medisave.db \
-    STATIC_DIR=/app/web/dist \
-    SEED_DEMO=0
+    STATIC_DIR=/app/web/dist
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY server/package.json server/

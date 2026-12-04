@@ -233,8 +233,6 @@ hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 .login-art ul { padding-left: 18px; line-height: 1.9; }
 .login-form { display: flex; align-items: center; justify-content: center; padding: 24px; }
 .login-form .card { width: 100%; max-width: 400px; padding: 28px; }
-.demo-users { font-size: 0.8rem; border-top: 1px solid var(--border); padding-top: 12px; }
-.demo-users button { border: 0; background: none; color: var(--blue); cursor: pointer; padding: 2px 0; font: inherit; }
 @media (max-width: 860px) { .login-wrap { grid-template-columns: 1fr; } .login-art { display: none; } }
 
 /* ---------- labels (print) ---------- */

@@ -1,24 +1,22 @@
 /**
- * Demo data. Builds a realistic state by running the real workflows (receiving, kit fills,
- * pharmacist e-signatures, a recall), so the demo also exercises the business rules.
- * All NDCs, GTINs, lots and organizations here are fictitious.
+ * TEST FIXTURES ONLY. Never loaded by the application: the server starts from an empty
+ * database and stores only what users enter. These fixtures build a realistic state for the
+ * automated tests and the documentation walkthroughs by running the real workflows
+ * (receiving, kit fills, pharmacist e-signatures, a recall), always in an in-memory database.
+ * All NDCs, GTINs, lots, people and organizations here are fictitious.
  */
-import { pathToFileURL } from 'node:url';
-import { resolve, join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import type { Db, Row } from './db.ts';
-import { Db as DbClass } from './db.ts';
-import { hashPassword, loadSessionUser } from './lib/security.ts';
-import { audit, SYSTEM_ACTOR } from './lib/audit.ts';
-import { buildGs1 } from './lib/gs1.ts';
-import { addDays, nowIso, todayIso } from './lib/util.ts';
-import type { Ctx } from './services/context.ts';
-import * as inv from './services/inventory.ts';
-import * as kits from './services/kits.ts';
-import * as rc from './services/recalls.ts';
-import * as comp from './services/compliance.ts';
+import type { Db, Row } from '../src/db.ts';
+import { hashPassword, loadSessionUser } from '../src/lib/security.ts';
+import { audit, SYSTEM_ACTOR } from '../src/lib/audit.ts';
+import { buildGs1 } from '../src/lib/gs1.ts';
+import { addDays, nowIso, todayIso } from '../src/lib/util.ts';
+import type { Ctx } from '../src/services/context.ts';
+import * as inv from '../src/services/inventory.ts';
+import * as kits from '../src/services/kits.ts';
+import * as rc from '../src/services/recalls.ts';
+import * as comp from '../src/services/compliance.ts';
 
-export const DEMO_PASSWORD = 'MediSave!2026';
+export const TEST_PASSWORD = 'MediSave!2026';
 
 const PRODUCTS: (inv.ProductInput & { key: string })[] = [
   { key: 'epi_syr', category: 'rx', name: 'Epinephrine Injection (Abboject)', generic_name: 'epinephrine', strength: '1 mg/10 mL (0.1 mg/mL)', dosage_form: 'Injection, solution, prefilled syringe', route: 'Intravenous', package_description: '1 syringe, 10 mL', ndc: '0999-1101-10', manufacturer: 'Apex Generics Inc.' },
@@ -39,14 +37,7 @@ const PRODUCTS: (inv.ProductInput & { key: string })[] = [
   { key: 'magox', category: 'supplement', name: 'Magnesium Oxide', generic_name: 'magnesium', strength: '400 mg', dosage_form: 'Tablet', route: 'Oral', package_description: 'Bottle of 100', upc: '099900300020', manufacturer: 'NutriSource Supplements' },
 ];
 
-export function seedIfEmpty(db: Db): void {
-  if (db.get<{ n: number }>('SELECT COUNT(*) AS n FROM users')!.n > 0) return;
-  console.log('Seeding demo data...');
-  seed(db);
-  console.log(`Demo data ready. Sign in as admin / rph.miller / tech.garcia with password ${DEMO_PASSWORD}`);
-}
-
-export function seed(db: Db): void {
+export function loadFixtures(db: Db): void {
   const now = nowIso();
   const today = todayIso();
   const d = (n: number) => addDays(today, n);
@@ -54,7 +45,7 @@ export function seed(db: Db): void {
   const site1 = db.insert('sites', { name: 'Lakeside Surgery Center', address: '1200 Lakeside Ave', city: 'Columbus', state: 'OH', zip: '43215', phone: '614-555-0100', gln: '0999000000017', state_license: 'OH-TDDD-021775', dea_number: 'FL1234563', require_pharmacist_verification: 1, min_days_to_expiry: 0, created_at: now });
   const site2 = db.insert('sites', { name: 'Northgate Outpatient Clinic', address: '88 Northgate Blvd', city: 'Dublin', state: 'OH', zip: '43017', phone: '614-555-0188', gln: '0999000000024', state_license: 'OH-TDDD-030912', require_pharmacist_verification: 1, min_days_to_expiry: 30, created_at: now });
 
-  const pw = hashPassword(DEMO_PASSWORD);
+  const pw = hashPassword(TEST_PASSWORD);
   const user = (username: string, full_name: string, role: string, credentials: string | null, sites: number[]) => {
     const uid = db.insert('users', { username, full_name, role, credentials, password_hash: pw, password_changed_at: now, created_at: now, email: `${username}@example.org` });
     for (const s of sites) db.run('INSERT INTO user_sites (user_id, site_id) VALUES (?, ?)', uid, s);
@@ -177,17 +168,17 @@ export function seed(db: Db): void {
     kits.placeItem(cGarcia, f.id, { item: buildGs1({ gtin: P.epi_syr.gtin, expiry: d(420), lot: 'EP24A17', serial: 'S100005' }), slot: `MSS:${tCode.id}:B1` });
   } catch { /* expected rejection */ }
   kits.submitFill(cGarcia, f.id, { seal_number: 'SEAL-55001' });
-  kits.verifyFill(cMiller, f.id, { decision: 'approve', password: DEMO_PASSWORD });
+  kits.verifyFill(cMiller, f.id, { decision: 'approve', password: TEST_PASSWORD });
 
   const ana1 = kitOf(site1, tAna.id, 'ANA-001', 'CT / Radiology suite', cAdmin);
   f = fillKit(ana1, cGarcia, anaPlan);
   kits.submitFill(cGarcia, f.id, { seal_number: 'SEAL-55002' });
-  kits.verifyFill(cChen, f.id, { decision: 'approve', password: DEMO_PASSWORD });
+  kits.verifyFill(cChen, f.id, { decision: 'approve', password: TEST_PASSWORD });
 
   const mh1 = kitOf(site1, tMh.id, 'MH-001', 'Anesthesia workroom', cAdmin);
   f = fillKit(mh1, cGarcia, [['A1', 'dantrolene', 6], ['A2', 'bicarb', 1], ['A3', 'd50', 1]]);
   kits.submitFill(cGarcia, f.id, { seal_number: 'SEAL-55003' });
-  kits.verifyFill(cMiller, f.id, { decision: 'approve', password: DEMO_PASSWORD });
+  kits.verifyFill(cMiller, f.id, { decision: 'approve', password: TEST_PASSWORD });
   kits.markKitOpened(cGarcia, mh1.id, 'Opened during MH drill in OR 2; seal broken');
 
   kitOf(site1, tCode.id, 'CB-002', 'OR 2 crash cart', cAdmin);
@@ -200,7 +191,7 @@ export function seed(db: Db): void {
   const ana101 = kitOf(site2, tAna.id, 'ANA-101', 'Infusion bay', cAdmin);
   f = fillKit(ana101, cPatel, anaPlan);
   kits.submitFill(cPatel, f.id, { seal_number: 'SEAL-71002' });
-  kits.verifyFill(cMiller, f.id, { decision: 'approve', password: DEMO_PASSWORD });
+  kits.verifyFill(cMiller, f.id, { decision: 'approve', password: TEST_PASSWORD });
 
   db.run('UPDATE sites SET min_days_to_expiry = 30 WHERE id = ?', site1);
 
@@ -219,16 +210,5 @@ export function seed(db: Db): void {
   });
   comp.createInfoRequest(cMiller, { site_id: site2, requester_type: 'state', requester_name: 'Ohio Board of Pharmacy - Compliance Agent R. Hale', requester_contact: 'compliance@pharmacy.ohio.example', reason: 'recall', gtin: P.methylpred.gtin, lot: 'MP2311', notes: 'Request TI/TS for recalled lot MP2311' });
   comp.saveAdverseEvent(cGarcia, null, { site_id: site1, product_id: P.vitd.id, lot: 'VD3-2408', event_date: d(-2), description: 'Patient reported hives and itching 2 hours after starting the supplement; resolved after discontinuation and oral antihistamine.', seriousness: [], outcome: 'Recovered', patient_age: '54', patient_sex: 'F' });
-}
-
-// Allow `npm run seed` to (re)create a fresh demo database.
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const file = resolve(process.env.DATABASE_FILE ?? join(here, '../../data/medisave.db'));
-  const { existsSync, rmSync } = await import('node:fs');
-  if (existsSync(file) && process.argv.includes('--reset')) for (const s of ['', '-wal', '-shm']) rmSync(file + s, { force: true });
-  const db = new DbClass(file);
-  seedIfEmpty(db);
-  db.close();
 }
 

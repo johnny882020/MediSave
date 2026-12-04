@@ -1,4 +1,4 @@
-// Usage: start the server on port 3100 with a fresh demo database, then: node scripts/ui-walkthrough.cjs <output-dir>
+// Usage: npm run fixture-server (in-memory test data on port 3100), then: node scripts/ui-walkthrough.cjs <output-dir>
 // Requires Playwright (preinstalled in the dev container).
 // Drives the real UI through the Deliverable 3 flow and captures screenshots.
 const { chromium, devices } = require('playwright');
@@ -49,7 +49,7 @@ async function feedback(page) {
 
   // 1. Login
   await page.goto(BASE + '/');
-  await page.waitForSelector('.demo-users');
+  await page.waitForSelector('input[autocomplete="username"]');
   await shot(page, '01-login.png', false);
 
   // 2. Technician dashboard + kits

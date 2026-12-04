@@ -1,5 +1,5 @@
-// Deliverable 5: first sign-in on a production install (container started with SEED_DEMO=0
-// and MEDISAVE_ADMIN_PASSWORD). Usage: BASE=http://localhost:3200 node scripts/ui-walkthrough-d5.cjs <out-dir>
+// Deliverable 5: first sign-in on a fresh install (empty database, container started with
+// MEDISAVE_ADMIN_PASSWORD). Usage: BASE=http://localhost:3200 node scripts/ui-walkthrough-d5.cjs <out-dir>
 const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');

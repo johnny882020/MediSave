@@ -86,10 +86,6 @@ function Shell() {
   ];
   const visible = nav.filter((n) => n.show !== false);
   const compliance = useCompliance();
-  const [demo, setDemo] = useState(false);
-  useEffect(() => {
-    fetch('/api/health').then((r) => r.json()).then((h) => setDemo(!!h.demo)).catch(() => {});
-  }, []);
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -108,7 +104,7 @@ function Shell() {
             </NavLink>
           ))}
         </nav>
-        <div className="foot">DSCSA · 21 CFR Part 11{demo && <><br />Demo data</>}</div>
+        <div className="foot">DSCSA · 21 CFR Part 11</div>
       </aside>
       <div className="main">
         <header className="topbar">

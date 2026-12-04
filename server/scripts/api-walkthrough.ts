@@ -1,17 +1,17 @@
 /**
- * Narrated API walkthrough: runs a fresh demo database and drives the real HTTP API through the
+ * Narrated API walkthrough: runs an in-memory database with the test fixtures and drives the real HTTP API through the
  * Scan -> Verify -> Stay ready flow. Prints Markdown (used for the Deliverable 2 report).
  *   node scripts/demo-flow.ts > ../docs/deliverable-2-api-demo.md
  */
 import type { AddressInfo } from 'node:net';
 import { Db } from '../src/db.ts';
 import { createApp } from '../src/app.ts';
-import { seed, DEMO_PASSWORD } from '../src/seed.ts';
+import { loadFixtures, TEST_PASSWORD } from '../test/fixtures.ts';
 import { buildGs1 } from '../src/lib/gs1.ts';
 import { addDays, todayIso } from '../src/lib/util.ts';
 
 const db = new Db(':memory:');
-seed(db);
+loadFixtures(db);
 const server = createApp(db).listen(0);
 await new Promise((r) => server.once('listening', r));
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -21,7 +21,7 @@ const p = (s = '') => out.push(s);
 const show = (o: unknown) => p('```json\n' + JSON.stringify(o, null, 2) + '\n```');
 
 async function login(username: string) {
-  const res = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: DEMO_PASSWORD }) });
+  const res = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: TEST_PASSWORD }) });
   const cookie = res.headers.get('set-cookie')!.split(';')[0];
   return async (method: string, path: string, body?: unknown) => {
     const b = body ?? (method === 'GET' ? undefined : {});
@@ -98,7 +98,7 @@ const queue = (await rph('GET', '/api/verifications/pending')).data;
 show(queue.map((q: any) => ({ kit: q.kit_code, site: q.site_name, filled_by: q.started_by_name, items_added: q.items_added, rejected_scans: q.rejected_scans, submitted_at: q.submitted_at })));
 r = await rph('POST', `/api/fills/${fill.id}/verify`, { decision: 'approve', password: 'wrong' });
 p(`Attempt with a wrong password, HTTP ${r.status}: \`${r.data.error}\``);
-r = await rph('POST', `/api/fills/${fill.id}/verify`, { decision: 'approve', password: DEMO_PASSWORD });
+r = await rph('POST', `/api/fills/${fill.id}/verify`, { decision: 'approve', password: TEST_PASSWORD });
 const sig = db.get('SELECT * FROM signatures WHERE id = ?', r.data.signature_id)!;
 p('Signature recorded (Part 11 §11.50/§11.70):');
 show({ signer: sig.signer_name, role: sig.signer_role, meaning: sig.meaning, signed_at: sig.signed_at, record_sha256: sig.record_sha256 });

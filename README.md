@@ -14,39 +14,15 @@ Electronic inventory for emergency medication kits, drugs and dietary supplement
 | [Design](docs/DESIGN.md) | Architecture, roles and decisions |
 | Deliverables [2](docs/deliverable-2-api-demo.md) · [3](docs/deliverable-3-mobile-ui.md) · [4](docs/deliverable-4-compliance-ui.md) · [5](docs/deliverable-5-packaging.md) | What was built at each stage, with screenshots |
 
-## Try it with demo data
+## Data
 
-Live demo: **https://medisave-demo.onrender.com**. Demo data only, reset whenever the service restarts; see [Deliverable 5](docs/deliverable-5-packaging.md#live-demo-on-render).
+MediSave contains no sample data. The database starts empty and holds only what your users enter: sites, people, products, kits, receipts, and every barcode scanned. The first administrator is created from environment variables on the very first start, and must choose a new password at first sign-in.
 
-Or run it yourself:
-
-```bash
-docker compose build
-SEED_DEMO=1 docker compose up
-```
-
-Open http://localhost:3000. Every demo account uses the password `MediSave!2026`:
-
-| Username | Role |
-|---|---|
-| `tech.garcia` | Pharmacy technician at Lakeside (fills kits) |
-| `rph.miller` | Pharmacist at both sites (verifies, decides, signs) |
-| `admin` | Administrator |
-| `surveyor` | Auditor (read-only) |
-
-Demo data loads only into an empty database. To start over: `docker compose down -v`.
-
-Without Docker (Node.js 22.18 or later):
-
-```bash
-npm ci
-npm run build      # web app
-npm start          # http://localhost:3000, demo data on by default
-```
+Automated tests and the screenshot scripts use fictitious test fixtures (`server/test/fixtures.ts`) loaded into an in-memory database. Those fixtures never reach a real database.
 
 ## Install for real use
 
-1. Copy `.env.example` to `.env`. Set `MEDISAVE_ADMIN_PASSWORD` to a temporary password with at least 12 characters, upper and lower case, a digit and a symbol. Keep `SEED_DEMO=0`.
+1. Copy `.env.example` to `.env`. Set `MEDISAVE_ADMIN_PASSWORD` to a temporary password with at least 12 characters, upper and lower case, a digit and a symbol.
 2. `docker compose up -d`. On first start with an empty database, MediSave creates that administrator. Without a password it refuses to start and says why.
 3. Put it behind HTTPS (nginx, Caddy or a cloud load balancer). Phones need HTTPS to use the camera, and with `COOKIE_SECURE=1` the session cookie is only sent over HTTPS.
 4. Sign in as the administrator. MediSave asks for a new password before anything else. Then follow **Getting started** on the dashboard: sites → people → trading partners → products → kit templates and kits → receive stock.
@@ -58,8 +34,7 @@ npm start          # http://localhost:3000, demo data on by default
 |---|---|---|
 | `PORT` | `3000` | HTTP port inside the container |
 | `DATABASE_FILE` | `/data/medisave.db` (Docker) | SQLite database; keep `/data` on a persistent volume |
-| `SEED_DEMO` | `0` in Docker, `1` with `npm start` | `1` loads demo data into an empty database |
-| `MEDISAVE_ADMIN_USERNAME` / `_PASSWORD` / `_NAME` | `admin` / — / `Administrator` | First administrator on an empty production database |
+| `MEDISAVE_ADMIN_USERNAME` / `_PASSWORD` / `_NAME` | `admin` / — / `Administrator` | First administrator, created only when the database is empty |
 | `TRUST_PROXY` | off | `1` behind a reverse proxy, so client IPs in the audit trail are correct |
 | `COOKIE_SECURE` | off | `1` to send the session cookie only over HTTPS |
 | `SESSION_IDLE_MINUTES` | `15` | Automatic sign-out after inactivity |
@@ -81,7 +56,8 @@ The backup is taken while MediSave is running (SQLite `VACUUM INTO`). The copy i
 
 ```bash
 npm ci
-npm run dev        # API on :3000 (restarts on change) and Vite on :5173
+MEDISAVE_ADMIN_PASSWORD='Temp-Passw0rd!x' npm run dev   # API on :3000 and Vite on :5173; empty database in data/
+npm run fixture-server   # or: the app over in-memory test fixtures on :3100 (nothing written to disk)
 npm test           # 32 API and unit tests (in-memory database)
 npm run typecheck
 ```
